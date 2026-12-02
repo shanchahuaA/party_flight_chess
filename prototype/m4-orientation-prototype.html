@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>庄园法会 · 横竖屏原型</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #18201e;
+      --panel: #262d29;
+      --line: #778075;
+      --paper: #f1e7cc;
+      --subtle: #c3c7b2;
+      --gold: #efd185;
+      --danger: #ffb9a3;
+      font-family: system-ui, "Microsoft YaHei", sans-serif;
+      background: #101613;
+      color: var(--paper);
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+    [hidden] { display: none !important; }
+
+    .session {
+      --gutter: 8px;
+      width: min(100%, 420px);
+      margin-inline: auto;
+      padding: max(var(--gutter), env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right))
+        max(var(--gutter), env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
+      display: grid;
+      gap: var(--gutter);
+    }
+
+    .session[data-layout="landscape"] { width: min(100%, 960px); }
+
+    .status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 14px;
+      flex-wrap: wrap;
+      padding: 0 4px;
+    }
+
+    h1, h2, p { margin: 0; }
+    h1 { font: 700 clamp(19px, 4.8vw, 25px)/1.2 "Songti SC", SimSun, serif; }
+    h2 { font-size: 14px; line-height: 1.3; }
+    .status p { font-size: 12px; color: var(--subtle); }
+    .game { display: grid; gap: var(--gutter); }
+
+    [data-layout="landscape"] .game {
+      grid-template-columns: minmax(0, 1fr) minmax(218px, 31%);
+      height: clamp(258px, calc(100dvh - 92px), 450px);
+    }
+
+    .board {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      height: clamp(290px, calc(100dvh - 360px), 450px);
+      border: 1px solid #53635b;
+      border-radius: 8px;
+      background:
+        radial-gradient(ellipse at 22% 34%, #384941, transparent 54%),
+        radial-gradient(ellipse at 80% 78%, #45433a, transparent 47%),
+        repeating-radial-gradient(ellipse at 92% 12%, transparent 0 11px, #adc6af12 12px 13px, transparent 14px 24px),
+        #202d29;
+    }
+
+    [data-layout="landscape"] .board { height: 100%; }
+    .board canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .region { position: absolute; color: #d0d2b6; font: 600 12px "Songti SC", SimSun, serif; letter-spacing: .14em; }
+    .ridge { left: 8%; top: 6%; }
+    .marsh { right: 7%; bottom: 6%; }
+
+    .stop {
+      position: absolute;
+      left: var(--x);
+      top: var(--y);
+      transform: translate(-50%, -50%);
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+    }
+
+    .stop::before {
+      content: "";
+      width: 18px;
+      height: 18px;
+      border-radius: 3px;
+      border: 2px solid #a6b5a4;
+      background: #24312b;
+      transform: rotate(45deg);
+    }
+
+    .stop[data-route]::before { border-color: var(--gold); }
+    .stop[aria-pressed="true"]::before { background: var(--gold); box-shadow: 0 0 0 4px #efd18533; }
+    .stop-label {
+      position: absolute;
+      top: 33px;
+      width: max-content;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: #18201ef5;
+      font-size: 12px;
+      font-weight: 650;
+      pointer-events: none;
+    }
+
+    .piece {
+      position: absolute;
+      left: calc(var(--x) + var(--piece-offset, 0%));
+      top: var(--y);
+      transform: translate(-50%, -155%);
+      pointer-events: none;
+      background: #18201e;
+      padding: 0 4px;
+      border: 1px solid currentColor;
+      border-radius: 3px;
+      color: var(--piece);
+      font-size: 12px;
+      font-weight: bold;
+      line-height: 18px;
+      white-space: nowrap;
+    }
+
+    #player { z-index: 2; transition: left 220ms ease-out, top 220ms ease-out; }
+    #board[data-alert="true"] [data-node="gate"]::before,
+    #board[data-alert="true"] [data-node="well"]::before { box-shadow: 0 0 0 6px #ffb9a36b; }
+    .alert {
+      position: absolute;
+      bottom: 9px;
+      left: 8px;
+      right: 8px;
+      width: fit-content;
+      max-width: calc(100% - 16px);
+      z-index: 3;
+      margin-inline: auto;
+      padding: 6px 9px;
+      border: 1px solid #c59178;
+      border-radius: 5px;
+      background: #382622;
+      color: var(--danger);
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    .console {
+      display: grid;
+      align-content: start;
+      gap: 8px;
+      min-width: 0;
+      padding: 9px;
+      border: 1px solid #4d5a50;
+      border-radius: 8px;
+      background: var(--panel);
+    }
+
+    [data-layout="landscape"] .console { overflow: auto; }
+    .choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+    [data-layout="landscape"] .choices { grid-template-columns: 1fr; }
+    .choice, .controls button {
+      min-height: 44px;
+      padding: 4px 6px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--ink);
+    }
+    .choice strong { display: block; font-size: 13px; }
+    .choice small { display: block; font-size: 11px; color: var(--subtle); }
+    .choice[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
+    [data-layout="landscape"] .choice { text-align: left; padding-inline: 10px; }
+    .feedback { font-size: 12px; line-height: 1.4; color: var(--subtle); }
+    .feedback[aria-live] { min-height: 2.8em; }
+    .journal { border-top: 1px solid #536057; padding-top: 6px; }
+
+    .controls { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; }
+    .controls button { font-size: 12px; padding-inline: 8px; }
+    .controls button[aria-pressed="true"] { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+    .controls button:disabled { opacity: .5; cursor: default; }
+    .table { border-top: 1px solid #536057; padding-top: 8px; display: grid; gap: 4px; }
+    .table .feedback { text-align: center; }
+    .test-tools { display: grid; gap: var(--gutter); }
+    .tools-toggle { display: none; }
+
+    html[data-mobile-landscape], html[data-mobile-landscape] body {
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    .session[data-presentation^="mobile-"] {
+      --gutter: 6px;
+      --header-height: 38px;
+      --inset-top: env(safe-area-inset-top, 0px);
+      --inset-right: env(safe-area-inset-right, 0px);
+      --inset-bottom: env(safe-area-inset-bottom, 0px);
+      --inset-left: env(safe-area-inset-left, 0px);
+      position: fixed;
+      inset: 0 auto auto 0;
+      width: 100dvw;
+      height: 100dvh;
+      grid-template-rows: var(--header-height) minmax(0, 1fr);
+      margin: 0;
+      padding: max(var(--gutter), var(--inset-top)) max(var(--gutter), var(--inset-right))
+        max(var(--gutter), var(--inset-bottom)) max(var(--gutter), var(--inset-left));
+      background: #101613;
+    }
+
+    .session[data-presentation="mobile-rotated"] {
+      --inset-top: env(safe-area-inset-right, 0px);
+      --inset-right: env(safe-area-inset-bottom, 0px);
+      --inset-bottom: env(safe-area-inset-left, 0px);
+      --inset-left: env(safe-area-inset-top, 0px);
+      left: 100%;
+      width: 100dvh;
+      height: 100dvw;
+      transform: rotate(90deg);
+      transform-origin: top left;
+    }
+
+    [data-presentation^="mobile-"] .status { justify-content: flex-start; flex-wrap: nowrap; gap: 10px; }
+    [data-presentation^="mobile-"] h1 { font-size: 18px; }
+    [data-presentation^="mobile-"] .tools-toggle {
+      display: block;
+      min-height: var(--header-height);
+      margin-inline-start: auto;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--panel);
+      font-size: 12px;
+    }
+    [data-presentation^="mobile-"] .game {
+      grid-template-columns: minmax(0, 1fr) clamp(164px, 29%, 224px);
+      min-height: 0;
+      height: 100%;
+    }
+    [data-presentation^="mobile-"] .console { overflow: visible; padding: 7px; gap: 5px; }
+    [data-presentation^="mobile-"] .choice { white-space: nowrap; }
+    [data-presentation^="mobile-"] .feedback { line-height: 1.3; }
+    [data-presentation^="mobile-"] .feedback[aria-live] { min-height: 2.6em; }
+    [data-presentation^="mobile-"] .piece { left: var(--x); }
+    [data-presentation^="mobile-"] #player[data-shared-node] { left: calc(var(--x) - 46px); }
+    [data-presentation^="mobile-"] .test-tools {
+      display: none;
+      position: absolute;
+      inset-block-start: calc(max(var(--gutter), var(--inset-top)) + var(--header-height) + var(--gutter));
+      inset-inline-end: max(var(--gutter), var(--inset-right));
+      z-index: 4;
+      width: min(440px, 85%);
+      max-height: calc(100% - var(--header-height) - max(var(--gutter), var(--inset-top))
+        - max(var(--gutter), var(--inset-bottom)) - var(--gutter));
+      overflow: auto;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--panel);
+    }
+    [data-presentation^="mobile-"][data-tools-open] .test-tools { display: grid; }
+
+    @media (max-height: 400px) and (orientation: landscape) {
+      .session[data-presentation="page"][data-layout="landscape"] .game {
+        height: clamp(220px, calc(100dvh - 96px), 450px);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) { #player { transition: none; } }
+  </style>
+</head>
+<body>
+  <!-- 横竖屏布局对照原型。场景、人物与路线属于实验用数据。 -->
+  <main id="session" class="session" data-layout="portrait">
+    <header class="status">
+      <h1>雾岭庄园</h1>
+      <p>第 4 世界回合 ｜ ◇ 我 · <span id="location">旧驿站</span></p>
+      <button type="button" class="tools-toggle" id="tools-toggle" aria-expanded="false" aria-controls="test-tools">测试控件</button>
+    </header>
+    <div class="game">
+      <section class="board" id="board" aria-label="庄园地图">
+        <canvas id="paths" aria-hidden="true"></canvas>
+        <span class="region ridge">雾岭</span>
+        <span class="region marsh">沉水滩</span>
+        <div class="stop" data-node="start"><span class="stop-label">旧驿站</span></div>
+        <button class="stop" data-node="bell" data-route="bell" type="button" aria-pressed="false"><span class="stop-label">钟楼</span></button>
+        <button class="stop" data-node="marsh" data-route="marsh" type="button" aria-pressed="false"><span class="stop-label">沉碑滩</span></button>
+        <button class="stop" data-node="bridge" data-route="bridge" type="button" aria-pressed="false"><span class="stop-label">断桥</span></button>
+        <div class="stop" data-node="gate"><span class="stop-label">庄园北门</span></div>
+        <div class="stop" data-node="well"><span class="stop-label">枯井</span></div>
+        <span class="piece" id="player" style="--piece:#f9e5af">◇ 我</span>
+        <span class="piece" data-seat="bell" style="--piece:#f4b197">▲ 谢棠</span>
+        <span class="piece" data-seat="well" style="--piece:#b9d6f1">■ 苏砚</span>
+        <span class="piece" data-seat="gate" style="--piece:#d8c8fa">● 林舟</span>
+        <p class="alert" id="alert" aria-hidden="true" hidden>苏砚发动换位，林舟错过终点支路入口！</p>
+      </section>
+      <section class="console" aria-labelledby="choice-title">
+        <h2 id="choice-title">旧驿站分岔</h2>
+        <div class="choices">
+          <button class="choice" data-route="bell" type="button" aria-pressed="false"><strong>钟楼</strong><small>安全路 · 会合</small></button>
+          <button class="choice" data-route="marsh" type="button" aria-pressed="false"><strong>沉碑滩</strong><small>拿线索 · 引雾</small></button>
+          <button class="choice" data-route="bridge" type="button" aria-pressed="false"><strong>断桥</strong><small>走捷径 · 敏捷检定</small></button>
+        </div>
+        <p class="feedback" id="outcome" aria-live="polite">选一条路。点地图上的地标也可以。</p>
+        <p class="feedback journal" id="journal" role="status">战报 · 林舟正要进入终点支路。</p>
+      </section>
+    </div>
+    <div class="test-tools" id="test-tools">
+      <footer class="controls" aria-label="原型控制">
+        <button type="button" data-layout-choice="auto" aria-pressed="true">自动</button>
+        <button type="button" data-layout-choice="portrait" aria-pressed="false">竖屏</button>
+        <button type="button" data-layout-choice="landscape" aria-pressed="false">横屏</button>
+        <button type="button" id="replay">重置场景</button>
+        <button type="button" id="cue">在本机触发画面提示</button>
+      </footer>
+      <section class="table" id="table" aria-label="同桌试验" hidden>
+        <p class="feedback" id="table-status" role="status"></p>
+        <div class="controls" id="handset-controls">
+          <button type="button" id="enable-audio">启用声音并试听</button>
+        </div>
+        <div class="controls" id="host-controls" hidden>
+          <button type="button" data-control="visual">纯画面</button>
+          <button type="button" data-control="sound">四机共响</button>
+          <button type="button" data-control="stagger">四机共响 · 100–400 ms 错峰</button>
+          <button type="button" data-control="reset">全桌重置</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script>
+    const scene = {
+      start: { name: "旧驿站", x: 21, y: 58 },
+      bell: { name: "钟楼", x: 44, y: 28, outcome: "你抵达钟楼，与谢棠会合。" },
+      marsh: { name: "沉碑滩", x: 53, y: 70, outcome: "你取到半张仪式图，雾也跟着你过来了。" },
+      bridge: { name: "断桥", x: 73, y: 48, outcome: "敏捷检定通过。你从断桥捷径摸到庄园北门。" },
+      gate: { name: "庄园北门", x: 86, y: 24 },
+      well: { name: "枯井", x: 82, y: 78 },
+    };
+    const paths = [
+      ["start", "bell", "gate"], ["start", "marsh", "well", "gate"], ["start", "bridge", "gate"],
+    ];
+    const wideViewport = matchMedia("(orientation: landscape)");
+    const touchViewport = matchMedia("(pointer: coarse)");
+    const narrowViewport = matchMedia("(max-width: 520px)");
+    const desktopWideViewport = matchMedia("(min-width: 768px)");
+    const session = document.getElementById("session");
+    const board = document.getElementById("board");
+    const canvas = document.getElementById("paths");
+    const player = document.getElementById("player");
+    const locationLabel = document.getElementById("location");
+    const outcome = document.getElementById("outcome");
+    const journal = document.getElementById("journal");
+    const alert = document.getElementById("alert");
+    const suYan = board.querySelector('[data-seat="well"]');
+    const linZhou = board.querySelector('[data-seat="gate"]');
+    const toolsToggle = document.getElementById("tools-toggle");
+    const layoutButtons = [...document.querySelectorAll("[data-layout-choice]")];
+    const routeButtons = [...document.querySelectorAll("[data-route]")];
+    const initialLayout = new URLSearchParams(location.search).get("variant");
+    let layout = ["portrait", "landscape"].includes(initialLayout) ? initialLayout : "auto";
+    let requestingOrientation = false;
+    let ownsFullscreen = false;
+    let ownsOrientationLock = false;
+    let alertTimer;
+    let cueTimer;
+    let audioContext;
+
+    function position(element, nodeId, offset = 0) {
+      const node = scene[nodeId];
+      element.style.setProperty("--x", `${node.x}%`);
+      element.style.setProperty("--y", `${node.y}%`);
+      if (element.classList.contains("piece")) element.style.setProperty("--piece-offset", `${offset}%`);
+    }
+
+    function drawPaths() {
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      const scale = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(scale, scale);
+      ctx.strokeStyle = "#acb496a6";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 5]);
+      for (const path of paths) {
+        ctx.beginPath();
+        path.forEach((id, i) => {
+          const { x, y } = scene[id];
+          if (i === 0) ctx.moveTo(width * x / 100, height * y / 100);
+          else ctx.lineTo(width * x / 100, height * y / 100);
+        });
+        ctx.stroke();
+      }
+    }
+
+    function setTestTools(open) {
+      session.toggleAttribute("data-tools-open", open);
+      toolsToggle.setAttribute("aria-expanded", open);
+    }
+
+    function isHandheld() {
+      return touchViewport.matches || (narrowViewport.matches && !wideViewport.matches);
+    }
+
+    function renderLayout() {
+      const handheld = isHandheld();
+      const wide = wideViewport.matches;
+      const landscape = (layout === "landscape" && (!requestingOrientation || wide))
+        || (layout === "auto" && wide && (handheld || desktopWideViewport.matches));
+      const mobileLandscape = handheld && landscape;
+      session.dataset.layout = landscape ? "landscape" : "portrait";
+      session.dataset.presentation = mobileLandscape ? (wide ? "mobile-native" : "mobile-rotated") : "page";
+      document.documentElement.toggleAttribute("data-mobile-landscape", mobileLandscape);
+      if (!mobileLandscape) setTestTools(false);
+      for (const button of layoutButtons) button.setAttribute("aria-pressed", button.dataset.layoutChoice === layout);
+    }
+
+    function releaseNativeLandscape() {
+      if (ownsOrientationLock) screen.orientation.unlock();
+      if (ownsFullscreen && document.fullscreenElement === document.documentElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      ownsOrientationLock = false;
+      ownsFullscreen = false;
+    }
+
+    async function requestNativeLandscape() {
+      if (requestingOrientation || typeof screen.orientation?.lock !== "function"
+        || (!document.fullscreenElement && !document.fullscreenEnabled)) return;
+      requestingOrientation = true;
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+          ownsFullscreen = true;
+        }
+        if (layout === "landscape" && !wideViewport.matches) {
+          await screen.orientation.lock("landscape");
+          ownsOrientationLock = true;
+        }
+      } catch {
+        // The rotated stage covers browsers that reject fullscreen or an orientation lock.
+      } finally {
+        requestingOrientation = false;
+        if (layout !== "landscape") releaseNativeLandscape();
+        renderLayout();
+      }
+    }
+
+    function selectRoute(id) {
+      const destination = id === "bridge" ? "gate" : id;
+      const sharesNode = id === "bell" || id === "bridge";
+      player.toggleAttribute("data-shared-node", sharesNode);
+      position(player, destination, sharesNode ? -8 : 0);
+      locationLabel.textContent = scene[destination].name;
+      outcome.textContent = scene[id]?.outcome ?? "选一条路。点地图上的地标也可以。";
+      for (const button of routeButtons) button.setAttribute("aria-pressed", button.dataset.route === id);
+    }
+
+    function playCue() {
+      if (audioContext?.state !== "running") return;
+      const now = audioContext.currentTime + .005;
+      // One rounded wooden hit with a falling pitch. No tail that repeats across handsets.
+      const voices = [
+        { from: 420, to: 270, peak: .22, settle: .065, length: .18 },
+        { from: 765, to: 680, peak: .08, settle: .012, length: .085 },
+      ];
+      for (const { from, to, peak, settle, length } of voices) {
+        const tone = audioContext.createOscillator();
+        const envelope = audioContext.createGain();
+        tone.frequency.setValueAtTime(from, now);
+        tone.frequency.exponentialRampToValueAtTime(to, now + length * .65);
+        envelope.gain.setValueAtTime(.0001, now);
+        envelope.gain.exponentialRampToValueAtTime(peak, now + .008);
+        envelope.gain.exponentialRampToValueAtTime(settle, now + .04);
+        envelope.gain.exponentialRampToValueAtTime(.0001, now + length);
+        tone.connect(envelope).connect(audioContext.destination);
+        tone.start(now);
+        tone.stop(now + length);
+      }
+    }
+
+    function hideAlert() {
+      clearTimeout(alertTimer);
+      alert.hidden = true;
+      delete board.dataset.alert;
+    }
+
+    function resetScene() {
+      clearTimeout(cueTimer);
+      selectRoute("start");
+      hideAlert();
+      position(suYan, "well", 4);
+      position(linZhou, "gate", 4);
+      journal.textContent = "战报 · 林舟正要进入终点支路。";
+    }
+
+    function showSwap(soundDelay = null) {
+      hideAlert();
+      clearTimeout(cueTimer);
+      position(suYan, "gate", 4);
+      position(linZhou, "well", 4);
+      board.dataset.alert = "true";
+      alert.hidden = false;
+      journal.textContent = "战报 · 苏砚和林舟换位，林舟错过终点支路入口。";
+      alertTimer = setTimeout(hideAlert, 2600);
+      if (soundDelay === 0) playCue();
+      if (soundDelay > 0) cueTimer = setTimeout(playCue, soundDelay);
+    }
+
+    function connectTable() {
+      const host = new URLSearchParams(location.search).get("host") === "1";
+      const table = document.getElementById("table");
+      const status = document.getElementById("table-status");
+      const enable = document.getElementById("enable-audio");
+      const hostControls = document.getElementById("host-controls");
+      const controls = [...hostControls.querySelectorAll("[data-control]")];
+      const handsetId = Math.random().toString(36).slice(2);
+      let connected = false;
+      let armed = false;
+      table.hidden = false;
+      status.textContent = "正在连接同桌原型…";
+      document.getElementById("handset-controls").hidden = host;
+      hostControls.hidden = !host;
+      for (const button of controls) button.disabled = true;
+
+      async function send(action) {
+        const response = await fetch("/table/control", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, handsetId }),
+        });
+        if (!response.ok) throw new Error("同桌指令未送达");
+      }
+
+      function reportSoundReady() {
+        return send("ready").then(() => { status.textContent = "已连接 · 声音已启用"; });
+      }
+
+      const stream = new EventSource(`/table/events?id=${handsetId}&role=${host ? "host" : "phone"}`);
+      stream.addEventListener("open", () => {
+        connected = true;
+        if (host) return;
+        status.textContent = "已连接 · 请启用声音";
+        if (armed && audioContext?.state === "running") reportSoundReady().catch(() => {
+          status.textContent = "请重新启用声音";
+        });
+      });
+      stream.addEventListener("error", () => {
+        connected = false;
+        status.textContent = "连接中断 · 正在重连";
+        for (const button of controls) button.disabled = true;
+      });
+      stream.addEventListener("status", ({ data }) => {
+        const { phones, ready, pending } = JSON.parse(data);
+        status.textContent = `已连接 ${phones} 台 · ${ready} 台已启用声音${pending ? " · 本轮已安排" : ""}`;
+        for (const button of controls) button.disabled = pending && button.dataset.control !== "reset";
+      });
+      stream.addEventListener("cue", ({ data }) => showSwap(JSON.parse(data).soundDelay));
+      stream.addEventListener("reset", resetScene);
+
+      enable.addEventListener("click", async () => {
+        try {
+          const AudioContext = window.AudioContext ?? window.webkitAudioContext;
+          audioContext ??= new AudioContext();
+          await audioContext.resume();
+          playCue();
+          armed = true;
+          if (connected) await reportSoundReady();
+        } catch {
+          status.textContent = "声音未启用 · 请再点一次";
+        }
+      });
+      for (const button of controls) button.addEventListener("click", () => {
+        send(button.dataset.control).catch(() => { status.textContent = "指令未送达 · 请重试"; });
+      });
+    }
+
+    for (const stop of board.querySelectorAll("[data-node]")) position(stop, stop.dataset.node);
+    for (const seat of board.querySelectorAll("[data-seat]")) position(seat, seat.dataset.seat, 4);
+    for (const button of routeButtons) button.addEventListener("click", () => selectRoute(button.dataset.route));
+    for (const button of layoutButtons) button.addEventListener("click", () => {
+      layout = button.dataset.layoutChoice;
+      setTestTools(false);
+      if (layout !== "landscape") releaseNativeLandscape();
+      else if (isHandheld() && !wideViewport.matches) void requestNativeLandscape();
+      renderLayout();
+      const url = new URL(location.href);
+      url.searchParams.set("variant", layout);
+      history.replaceState(null, "", url);
+    });
+    toolsToggle.addEventListener("click", () => setTestTools(!session.hasAttribute("data-tools-open")));
+    document.getElementById("replay").addEventListener("click", () => {
+      setTestTools(false);
+      resetScene();
+    });
+    document.getElementById("cue").addEventListener("click", () => {
+      setTestTools(false);
+      showSwap();
+    });
+    for (const query of [wideViewport, touchViewport, narrowViewport, desktopWideViewport]) {
+      query.addEventListener("change", renderLayout);
+    }
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement) {
+        ownsFullscreen = false;
+        ownsOrientationLock = false;
+      }
+      renderLayout();
+    });
+    new ResizeObserver(drawPaths).observe(board);
+    renderLayout();
+    selectRoute("start");
+    if (location.protocol !== "file:" && new URLSearchParams(location.search).has("table")) connectTable();
+  </script>
+</body>
+</html>
