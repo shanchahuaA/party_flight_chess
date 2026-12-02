@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>庄园法会 · 三回合小局</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #171c19;
+      --panel: #222b24;
+      --line: #455547;
+      --ink: #f0eee0;
+      --muted: #c2c8b6;
+      --accent: #dfbc74;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.5 system-ui, "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 1050px; margin: auto; padding: 26px 20px; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(1.65rem, 5vw, 2.35rem); }
+    h2 { font-size: 1.15rem; }
+    p, small { color: var(--muted); }
+    button {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 8px 12px;
+      background: #313d31;
+      color: var(--ink);
+      font: inherit;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button[aria-pressed="true"], button.primary { background: var(--accent); color: #252017; border-color: var(--accent); }
+    nav, .controls, .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    nav { margin: 16px 0 8px; }
+    .controls { margin-top: 8px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; margin-top: 16px; align-items: start; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+    .panel + .panel { margin-top: 12px; }
+    .map {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) .55fr minmax(0, 1fr) .55fr minmax(0, 1fr);
+      grid-template-rows: minmax(62px, auto) 30px minmax(62px, auto) 30px minmax(62px, auto);
+      margin: 12px 0;
+    }
+    .place { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); text-align: center; display: grid; align-content: center; padding: 4px 2px; z-index: 1; }
+    .place.current { border-color: var(--accent); }
+    .place.planned { border-color: var(--accent); border-style: dashed; }
+    .place small { display: block; font-size: .7rem; line-height: 1.25; }
+    .road { position: relative; display: grid; place-content: center; text-align: center; }
+    .road::before { content: ''; position: absolute; inset: 50% 0 auto; border-top: 2px solid var(--line); }
+    .road.vertical::before { inset: 0 auto 0 50%; border-top: 0; border-left: 2px solid var(--line); }
+    .road.closed::before { border-color: #e49278; border-style: dashed; }
+    .road-label { position: relative; place-self: center; padding: 0 4px; background: var(--panel); color: var(--muted); font-size: .75rem; }
+    .road .positions { position: relative; }
+    .positions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px; font-size: .72rem; }
+    .position { color: #171c19; background: #d2d8bb; padding: 0 4px; border-radius: 3px; }
+    .road .positions { margin: 0 1px; }
+    #seats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .seat { padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; }
+    .seat.active { border-color: var(--accent); }
+    .seat small { display: block; }
+    #situation, #result, .actions, details, #guide { margin-top: 8px; }
+    #routes:not(:empty) { margin-top: 12px; }
+    #routes button { min-width: 100px; text-align: left; }
+    #routes button small { display: block; color: inherit; }
+    .route-title { margin: 0; font-size: .9rem; }
+    #result { color: var(--ink); }
+    #result table { text-align: left; width: 100%; border-collapse: collapse; }
+    #result th, #result td { border-bottom: 1px solid var(--line); padding: 4px; }
+    #guide:empty { display: none; }
+    #guide { border-top: 1px solid var(--line); padding-top: 8px; }
+    #guide button { margin-top: 6px; }
+    summary { cursor: pointer; }
+    #log { margin: 8px 0 0; padding-left: 1.3em; max-height: 15em; overflow: auto; color: var(--muted); }
+    @media (max-width: 700px) {
+      main { padding: 14px 10px; }
+      .layout { grid-template-columns: 1fr; }
+      .panel { padding: 10px; }
+      .place { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>庄园法会 · 三回合小局</h1>
+    <p>四个座位共用一台设备，依次操作。三版用同一盘中局和固定骰序，比较什么时候会开始谋划、商量或改路。</p>
+  </header>
+  <nav aria-label="比较三种起手" id="modes"></nav>
+  <p id="mode-note"></p>
+  <div class="controls" id="controls"></div>
+  <div class="layout">
+    <section class="panel" aria-label="小局地图与玩家">
+      <h2>庄园路网</h2>
+      <div class="map" id="map"></div>
+      <div id="seats"></div>
+    </section>
+    <div>
+      <section class="panel" aria-label="本座操作">
+        <h2 id="turn"></h2>
+        <p id="situation"></p>
+        <div id="result" aria-live="polite"></div>
+        <div id="routes"></div>
+        <div class="actions" id="actions"></div>
+        <div id="goal"></div>
+        <div id="guide"></div>
+      </section>
+      <section class="panel">
+        <h2>战报</h2>
+        <ol id="log"></ol>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script>
+const game = (() => {
+  const modes = {
+    current: { name: '现行走格', note: '先掷 1d10，走到岔路再选方向。落格时翻事件。' },
+    preview: { name: '掷骰前看路线', note: '先标记想去的地标，再掷 1d10 决定能走多远。走到岔路还可以改方向。' },
+    destination: { name: '直接选地标', note: '起手选一个有开放道路直连的地标。到达后，遇到风险再掷 1d20 检定。' },
+  };
+  const places = {
+    tower: { name: '钟楼', clue: '通关短路', col: 1, row: 1 },
+    side: { name: '侧门', col: 3, row: 1 },
+    flag: { name: '旗位', col: 5, row: 1 },
+    fork: { name: '岔路', col: 1, row: 3 },
+    yard: { name: '庭院', col: 3, row: 3 },
+    gate: { name: '正门', col: 5, row: 3 },
+    kitchen: { name: '厨房', clue: '补给', col: 1, row: 5 },
+    hall: { name: '回廊', col: 3, row: 5 },
+  };
+  const roads = [
+    ['tower', 'side', 2], ['side', 'flag', 2], ['tower', 'fork', 3],
+    ['fork', 'yard', 4], ['yard', 'gate', 4], ['gate', 'flag', 3],
+    ['fork', 'kitchen', 3], ['kitchen', 'hall', 3], ['hall', 'yard', 3],
+  ].map(([from, to, length]) => {
+    const id = `${from}-${to}`;
+    const cells = [from, ...Array.from({ length: length - 1 }, (_, i) => `${id}:${i + 1}`), to];
+    return { id, from, to, length, cells };
+  });
+  const closedRoad = 'tower-side';
+  const moves = [[3, 4, 7, 4], [5, 3, 6, 9], [6, 5, 8, 2]];
+  const checks = [[8, 17, 12, 14], [14, 9, 19, 11], [12, 18, 5, 13]];
+  const seats = [
+    { name: '你', mark: '你', place: 'fork', from: 'yard', hp: 2, score: 4, tricks: 2, hits: 0, goal: 'tricks' },
+    { name: '小林', mark: '林', place: 'yard', from: 'hall', hp: 5, score: 0, tricks: 0, hits: 0, goal: 'health' },
+    { name: '小周', mark: '周', place: 'kitchen', from: 'hall', hp: 4, score: 0, tricks: 0, hits: 0, goal: 'survive' },
+    { name: '阿禾', mark: '禾', place: 'hall', from: 'yard', hp: 3, score: 0, tricks: 0, hits: 2, goal: 'tough' },
+  ];
+  const goals = {
+    tricks: { name: '整蛊王', progress: p => `成功整蛊 ${p.tricks}/3 次`, reached: p => p.tricks >= 3 },
+    health: { name: '暴发户', progress: p => `结算血量 ${p.hp}/8`, reached: p => p.hp >= 8 },
+    survive: { name: '幸存者', progress: p => p.hp > 0 ? '目前存活' : '已淘汰', reached: p => p.hp > 0 },
+    tough: { name: '硬骨头', progress: p => `承受 ${p.hits}/3 次扣血并活到结算`, reached: p => p.hits >= 3 && p.hp > 0 },
+  };
+  const events = {
+    tower: { title: '钟锤突然摆动', prompt: '钟楼门口的钟锤猛地荡过来。', dc: 10 },
+    kitchen: { title: '找补给', prompt: '柜门一开，小瓷瓶顺着倾斜的木架滑下来。', dc: 10 },
+  };
+
+  function newGame(mode) {
+    return {
+      mode, round: 1, seat: 0, phase: 'start', remaining: 0, blockedUntil: 0,
+      message: '', log: [], finishers: [], plannedPlace: null,
+      players: seats.map((seat, id) => {
+        const road = roads.find(r => r.cells.includes(seat.from) && r.cells.includes(seat.place));
+        const approach = road.from === seat.from ? road.cells : [...road.cells].reverse();
+        const trail = mode === 'destination' ? [seat.from] : approach.slice(0, -1);
+        return { ...seat, id, pos: seat.place, trail, previous: trail.at(-1), sling: true, finished: false };
+      }),
+    };
+  }
+
+  function isClosed(state, road) {
+    return road.id === closedRoad && state.round <= state.blockedUntil;
+  }
+
+  function currentPlayer(state) {
+    return state.players[state.seat];
+  }
+
+  function siteName(cell) {
+    if (places[cell]) return places[cell].name;
+    const road = roads.find(r => r.cells.includes(cell));
+    return `${places[road.from].name}—${places[road.to].name}途中`;
+  }
+
+  function positionLabel(cell) {
+    if (places[cell]) return places[cell].name;
+    const road = roads.find(r => r.cells.includes(cell));
+    return `${siteName(cell)} · 离${places[road.from].name} ${road.cells.indexOf(cell)} 格`;
+  }
+
+  function nextSteps(state, player) {
+    const steps = roads.flatMap(road => {
+      const index = road.cells.indexOf(player.pos);
+      if (index < 0 || (places[player.pos] && isClosed(state, road))) return [];
+      const candidates = [];
+      if (index > 0) candidates.push({ cell: road.cells[index - 1], toward: road.from });
+      if (index < road.length) candidates.push({ cell: road.cells[index + 1], toward: road.to });
+      return candidates;
+    });
+    if (player.pos === 'flag') return steps.filter(step => step.cell === player.previous);
+    const forward = steps.filter(step => step.cell !== player.previous);
+    return forward.length ? forward : steps;
+  }
+
+  function destinations(state, player) {
+    return roads.flatMap(road => {
+      if (isClosed(state, road)) return [];
+      if (road.from === player.pos) return [road.to];
+      if (road.to === player.pos) return [road.from];
+      return [];
+    });
+  }
+
+  function write(state, message) {
+    state.message = message;
+    state.log.push(`第 ${state.round} 回合 · ${message}`);
+  }
+
+  function enter(player, cell) {
+    player.trail.push(player.pos);
+    player.previous = player.pos;
+    player.pos = cell;
+  }
+
+  function land(state, player) {
+    if (player.pos === 'flag') {
+      player.finished = true;
+      state.finishers.push(player.id);
+      state.phase = 'done';
+      write(state, `${player.name}踩到旗位，第 ${state.finishers.length} 位通关。`);
+      return;
+    }
+    if (events[player.pos]) {
+      state.phase = 'event';
+      write(state, `${player.name}到了${siteName(player.pos)}。${events[player.pos].prompt}`);
+      return;
+    }
+    state.phase = 'done';
+    write(state, `${player.name}停在${siteName(player.pos)}。`);
+  }
+
+  function walk(state, player, cell) {
+    if (cell) {
+      enter(player, cell);
+      state.remaining--;
+    }
+    while (state.remaining > 0) {
+      const steps = nextSteps(state, player);
+      if (steps.length !== 1) {
+        state.phase = 'route';
+        return;
+      }
+      enter(player, steps[0].cell);
+      state.remaining--;
+    }
+    land(state, player);
+  }
+
+  function resolveEvent(state, player) {
+    const event = events[player.pos];
+    const die = checks[state.round - 1][player.id];
+    state.phase = 'done';
+    if (player.pos === 'kitchen') {
+      const gain = die >= event.dc ? 2 : 1;
+      player.hp = Math.min(10, player.hp + gain);
+      const outcome = die >= event.dc ? '接住了治疗药水，喝下两口。' : '只接住半瓶，先凑合喝一口。';
+      write(state, `${player.name}掷出 ${die}，${outcome} 现在 ${player.hp} 血。`);
+    } else if (die >= event.dc) {
+      write(state, `${player.name}掷出 ${die}，低头躲过钟锤。`);
+    } else {
+      player.hp--;
+      player.hits++;
+      if (player.hp > 0) state.phase = 'recover';
+      const outcome = player.hp > 0 ? `扣 1 血，剩 ${player.hp} 血。` : '扣 1 血，淘汰。';
+      write(state, `${player.name}掷出 ${die}，被钟锤撞了个趔趄。${outcome}`);
+    }
+  }
+
+  function advance(state) {
+    do {
+      state.seat++;
+      if (state.seat === state.players.length) {
+        if (state.round === 3) {
+          state.phase = 'end';
+          return;
+        }
+        state.seat = 0;
+        state.round++;
+      }
+    } while (currentPlayer(state).hp === 0);
+    state.phase = 'start';
+    state.message = '';
+    state.plannedPlace = null;
+  }
+
+  function result(state) {
+    return state.players.map(player => {
+      const finish = [10, 8, 6][state.finishers.indexOf(player.id)] ?? 0;
+      const goal = goals[player.goal];
+      const secret = goal.reached(player) ? 8 : 0;
+      const survival = player.hp > 0 ? 4 : 0;
+      return { player, finish, secret, survival, total: player.score + finish + survival + secret };
+    }).sort((a, b) => b.total - a.total);
+  }
+
+  function options(state) {
+    const player = currentPlayer(state);
+    const choices = [];
+    if (state.phase === 'start') {
+      if (player.finished) choices.push({ type: 'next', text: '确认结束', primary: true });
+      else if (state.mode === 'destination') {
+        for (const cell of destinations(state, player)) {
+          choices.push({ type: 'visit', value: cell, text: `去${siteName(cell)}`, toward: cell });
+        }
+      } else {
+        if (state.mode === 'preview') {
+          for (const { toward } of nextSteps(state, player)) {
+            choices.push({ type: 'plan', value: toward, text: `想去${siteName(toward)}`, toward, pressed: state.plannedPlace === toward });
+          }
+        }
+        choices.push({ type: 'roll', text: '掷走格骰', primary: true });
+      }
+    }
+    if (state.phase === 'route') {
+      for (const step of nextSteps(state, player)) {
+        choices.push({ type: 'walk', value: step.cell, text: `往${siteName(step.toward)}走`, toward: step.toward, primary: state.plannedPlace === step.toward });
+      }
+    }
+    if (state.phase === 'event') choices.push({ type: 'check', text: `检定：${events[player.pos].title}`, primary: true });
+    if (state.phase === 'recover') choices.push({ type: 'bar', text: '闩上侧门', primary: true });
+    if (state.phase === 'done' || state.phase === 'recover') choices.push({ type: 'next', text: '确认结束', primary: state.phase === 'done' });
+    if (player.sling && player.hp > 0 && ['start', 'recover', 'done'].includes(state.phase)) {
+      for (const target of state.players) {
+        if (player.id === target.id || target.finished || target.hp === 0 || !target.trail.length) continue;
+        choices.push({ type: 'sling', value: target.id, text: `弹弓打${target.name === '你' ? '你这一座' : target.name}` });
+      }
+    }
+    return choices;
+  }
+
+  function apply(state, type, value) {
+    if (!options(state).some(choice => choice.type === type && String(choice.value ?? '') === value)) return state;
+    const next = structuredClone(state);
+    const player = currentPlayer(next);
+    switch (type) {
+      case 'plan':
+        next.plannedPlace = value;
+        break;
+      case 'roll':
+        next.remaining = moves[next.round - 1][player.id];
+        write(next, `${player.name}掷出 ${next.remaining} 步。`);
+        walk(next, player);
+        break;
+      case 'walk':
+        walk(next, player, value);
+        break;
+      case 'visit':
+        enter(player, value);
+        land(next, player);
+        break;
+      case 'check':
+        resolveEvent(next, player);
+        break;
+      case 'bar':
+        next.blockedUntil = Math.min(3, next.round + 1);
+        next.phase = 'done';
+        write(next, `${player.name}闩上侧门，钟楼到侧门的路关到第 ${next.blockedUntil} 回合结束。`);
+        break;
+      case 'sling': {
+        const target = next.players[Number(value)];
+        const distance = next.mode === 'destination' ? 1 : 2;
+        for (let i = 0; i < distance && target.trail.length; i++) target.pos = target.trail.pop();
+        target.previous = target.trail.at(-1);
+        player.sling = false;
+        player.tricks++;
+        write(next, `${player.name}的弹弓把${target.name}打退到${siteName(target.pos)}。`);
+        break;
+      }
+      case 'next':
+        advance(next);
+        break;
+    }
+    return next;
+  }
+
+  return { modes, places, roads, goals, events, newGame, isClosed, currentPlayer, positionLabel, result, options, apply };
+})();
+</script>
+
+<script>
+const byId = id => document.getElementById(id);
+let state = game.newGame('current');
+let guided = false;
+
+function actionButton(choice, label = choice.text) {
+  const primary = choice.primary ? ' class="primary"' : '';
+  const pressed = choice.pressed === undefined ? '' : ` aria-pressed="${choice.pressed}"`;
+  return `<button type="button" data-act="${choice.type}" data-value="${choice.value ?? ''}"${primary}${pressed}>${label}</button>`;
+}
+
+function markers(cells) {
+  const players = state.players.filter(p => p.hp > 0 && cells.includes(p.pos));
+  return `<span class="positions">${players.map(p => `<span class="position" title="${p.name}">${p.mark}</span>`).join('')}</span>`;
+}
+
+function renderMap() {
+  const placeTiles = Object.entries(game.places).map(([id, place]) => {
+    const current = state.phase !== 'end' && game.currentPlayer(state).pos === id;
+    const planned = state.phase !== 'end' && state.plannedPlace === id;
+    const classes = ['place', current ? 'current' : '', planned ? 'planned' : ''].join(' ');
+    const clue = state.mode !== 'current' && place.clue ? `<small>${place.clue}</small>` : '';
+    return `<div class="${classes}" style="grid-area:${place.row}/${place.col}">${place.name}${clue}${markers([id])}</div>`;
+  });
+  const roadTiles = game.roads.map(road => {
+    const from = game.places[road.from];
+    const to = game.places[road.to];
+    const vertical = from.col === to.col;
+    const row = Math.min(from.row, to.row) + Number(vertical);
+    const col = Math.min(from.col, to.col) + Number(!vertical);
+    const closed = game.isClosed(state, road);
+    const classes = ['road', vertical ? 'vertical' : '', closed ? 'closed' : ''].join(' ');
+    const label = closed ? '已关' : state.mode === 'destination' ? '' : road.length;
+    const hint = label ? `<small class="road-label">${label}</small>` : '';
+    return `<div class="${classes}" title="${from.name}至${to.name}${closed ? ' · 已关闭' : ''}" style="grid-area:${row}/${col}">${hint}${markers(road.cells.slice(1, -1))}</div>`;
+  });
+  byId('map').innerHTML = [...roadTiles, ...placeTiles].join('');
+  byId('seats').innerHTML = state.players.map(p => {
+    const status = p.hp === 0 ? '淘汰' : p.finished ? '已通关' : game.positionLabel(p.pos);
+    const held = p.sling && p.hp > 0 ? ' · 弹弓' : '';
+    const active = state.phase !== 'end' && p.id === state.seat ? ' active' : '';
+    return `<div class="seat${active}"><strong>${p.name}</strong><small>${status} · ${p.hp} 血${held}</small></div>`;
+  }).join('');
+}
+
+function renderGuide(choices) {
+  if (!guided || state.round !== 1 || state.seat !== 0) {
+    byId('guide').innerHTML = '';
+    return;
+  }
+  const startingAction = state.mode === 'destination' ? 'visit' :
+    state.mode === 'preview' && !state.plannedPlace ? 'plan' : 'roll';
+  const step = {
+    start: [startingAction, '看看起手时，你已经知道什么。'],
+    route: ['walk', '试走钟楼，看看到了岔路还有几步。'],
+    event: ['check', '落地再翻开风险，看看这一手怎么收场。'],
+    recover: ['bar', '试着闩上侧门，再看谁得临时改路。'],
+    done: ['next', '把设备交给小林，接下来可以自由玩。'],
+  }[state.phase];
+  const choice = step && choices.find(c => c.type === step[0] && (!c.toward || c.toward === 'tower'));
+  byId('guide').innerHTML = choice ? `<h2>开场导览</h2><p>${step[1]}</p>${actionButton(choice, `试一步 · ${choice.text}`)}` : '';
+}
+
+function renderTurn() {
+  const player = game.currentPlayer(state);
+  const choices = game.options(state);
+  const routes = choices.filter(c => c.toward);
+  if (routes.length) {
+    const title = state.phase === 'route' ? '选个方向' : state.mode === 'preview' ? '预选地标' : '可达地标';
+    const buttons = routes.map(c => {
+      const clue = state.mode !== 'current' && game.places[c.toward].clue;
+      const detail = clue ? `<small>${clue}</small>` : '';
+      return actionButton(c, `${c.text}${detail}`);
+    }).join('');
+    const plan = state.plannedPlace ? `<p>原计划去${game.places[state.plannedPlace].name}。</p>` : '';
+    byId('routes').innerHTML = `<h3 class="route-title">${title}</h3>${plan}<div class="actions">${buttons}</div>`;
+  } else byId('routes').innerHTML = '';
+  byId('turn').textContent = state.phase === 'end' ? '三回合结算' : `第 ${state.round} 回合 · ${player.name}`;
+  byId('actions').innerHTML = choices.filter(c => !c.toward).map(c => actionButton(c)).join('');
+  byId('goal').innerHTML = '';
+  if (state.phase === 'end') {
+    byId('situation').textContent = '通关、暗牌和存活分别计分，开局分模拟前半局。';
+    const rows = game.result(state).map(({ player: p, finish, secret, survival, total }) =>
+      `<tr><th>${p.name}</th><td>${p.score}</td><td>${finish}</td><td>${secret}</td><td>${survival}</td><td><strong>${total}</strong></td></tr>`);
+    byId('result').innerHTML = `<table aria-label="积分表"><thead><tr><th>玩家</th><th>开局</th><th>通关</th><th>暗牌</th><th>存活</th><th>合计</th></tr></thead><tbody>${rows.join('')}</tbody></table><p>复盘时各说一句。你为什么去那里？谁让你改变了计划？落后时还能争什么？</p>`;
+  } else {
+    const situation = {
+      start: player.finished ? '你已通关。手里还有弹弓时，可以出手或结束行动。' : `${game.positionLabel(player.pos)} · ${player.hp} 血`,
+      route: `${game.positionLabel(player.pos)} · 还可走 ${state.remaining} 步`,
+      event: `检定用 1d20，掷到 ${game.events[player.pos]?.dc} 或以上通过。`,
+      recover: '本回合可以闩上侧门。这次补救只改变路线。',
+      done: '确认后交给下一位玩家。',
+    }[state.phase];
+    const goal = game.goals[player.goal];
+    const slingEffect = state.mode === 'destination' ? '退回上一个地标' : '沿来路退两格';
+    const cardHint = choices.some(c => c.type === 'sling') ? `。弹弓可以让一名对手${slingEffect}。` : '';
+    byId('situation').textContent = cardHint ? situation.replace(/。$/, '') + cardHint : situation;
+    byId('result').textContent = state.message;
+    byId('goal').innerHTML = `<details><summary>偷看本座暗牌</summary><p>${goal.name} · ${goal.progress(player)} · 达成 +8 分</p></details>`;
+  }
+  renderGuide(choices);
+}
+
+function render() {
+  byId('modes').innerHTML = Object.entries(game.modes).map(([id, mode]) =>
+    `<button type="button" data-mode="${id}" aria-pressed="${state.mode === id}">${mode.name}</button>`).join('');
+  byId('mode-note').textContent = game.modes[state.mode].note;
+  byId('controls').innerHTML = '<button type="button" data-reset="free">重开本版</button><button type="button" data-reset="guided">重开并试开场导览</button>';
+  byId('log').innerHTML = state.log.length ? [...state.log].reverse().map(line => `<li>${line}</li>`).join('') : '<li>小林已到庭院。你的暗牌还差一次，手里有一张弹弓。</li>';
+  renderMap();
+  renderTurn();
+}
+
+document.querySelector('main').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const { act, value, mode, reset } = button.dataset;
+  if (act) state = game.apply(state, act, value);
+  if (reset || mode) {
+    const selection = mode ?? state.mode;
+    if (state.log.length && state.phase !== 'end' && !window.confirm('重新摆盘会清空这版进度。继续吗？')) return;
+    if (reset) guided = reset === 'guided';
+    state = game.newGame(selection);
+  }
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
