@@ -1,0 +1,2955 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>维斯珀假面庄园｜棋盘呈现与资产规格原型（3 变体对照）</title>
+  <style>
+    /*
+     * PROTOTYPE (throwaway) — Issue #80 棋盘呈现与资产规格
+     * 三套结构迥异的对照变体 + 融合定案预演版（D），按 ?variant=A|B|C|D 与底部浮条切换：
+     *   A: 画卷舞台 · 徽章挂件（320×180 整幅场景融地标 + 24×24 头像圆章 + 64×48 带图竖卡）
+     *   B: 拼贴地标 · 像素小人（32×32 石砖底板 + 独立 64×64 地标贴片 + 32/48px 全身小人 + 紧凑横卡）
+     *   C: 透视剧场 · 战术底图（320×80 氛围横幅 + 纯战术石槽 + 面具筹码身份条 + 芯片展开大档案卡）
+     *   D: 融合定案预演（A 320×180 场景/岔路 + B 32×32 全身小人 + 探索 B 横卡 / 共斗 A 竖卡 + 先选再确认防误触）
+     */
+    :root {
+      color-scheme: dark;
+      --bg: #0f141d;
+      --surface: #171e2b;
+      --panel: #1f2736;
+      --panel-hi: #283246;
+      --line: #495467;
+      --line-warm: #856b47;
+      --ink: #eee7d8;
+      --muted: #a6b0bf;
+      --gold: #f0c46c;
+      --gold-dim: #9e7438;
+      --eld: #68d6a6;
+      --eld-dim: #2b6b57;
+      --danger: #e57973;
+      --danger-bg: #3b1d22;
+      --serif: "Songti SC", "Noto Serif SC", SimSun, Georgia, serif;
+      --sans: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+      font: 13px/1.4 var(--sans);
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); }
+    h1, h2, h3, p, ul, dl, dd, figure { margin: 0; }
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      border-radius: 2px;
+    }
+    button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+
+    .px-img {
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    /* ================= 外壳与横竖屏基线（继承 #75 定案） ================= */
+    .shell {
+      --gap: 6px;
+      --bar-h: 38px;
+      width: min(100%, 430px);
+      max-width: 100vw;
+      margin-inline: auto;
+      padding:
+        max(6px, env(safe-area-inset-top))
+        max(6px, env(safe-area-inset-right))
+        calc(58px + env(safe-area-inset-bottom))
+        max(6px, env(safe-area-inset-left));
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--gap);
+      overflow-x: clip;
+    }
+
+    .shell[data-layout="landscape"] {
+      width: min(100%, 1160px);
+      height: 100dvh;
+      grid-template-rows: auto minmax(0, 1fr);
+      padding-bottom: calc(44px + env(safe-area-inset-bottom));
+      overflow: hidden;
+    }
+
+    html[data-mobile-landscape], html[data-mobile-landscape] body {
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    .shell[data-presentation^="mobile-"] {
+      --gap: 5px;
+      --bar-h: 34px;
+      --inset-top: env(safe-area-inset-top, 0px);
+      --inset-right: env(safe-area-inset-right, 0px);
+      --inset-bottom: env(safe-area-inset-bottom, 0px);
+      --inset-left: env(safe-area-inset-left, 0px);
+      position: fixed;
+      inset: 0 auto auto 0;
+      width: 100dvw;
+      height: 100dvh;
+      max-width: none;
+      margin: 0;
+      grid-template-rows: var(--bar-h) minmax(0, 1fr);
+      padding:
+        max(4px, var(--inset-top))
+        max(4px, var(--inset-right))
+        calc(38px + max(2px, var(--inset-bottom)))
+        max(4px, var(--inset-left));
+      background: var(--bg);
+      z-index: 1;
+    }
+
+    .shell[data-presentation="mobile-rotated"] {
+      --inset-top: env(safe-area-inset-right, 0px);
+      --inset-right: env(safe-area-inset-bottom, 0px);
+      --inset-bottom: env(safe-area-inset-left, 0px);
+      --inset-left: env(safe-area-inset-top, 0px);
+      left: 100%;
+      width: 100dvh;
+      height: 100dvw;
+      transform: rotate(90deg);
+      transform-origin: top left;
+    }
+
+    /* ================= 顶栏 HUD ================= */
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: var(--bar-h);
+      padding: 4px 6px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      box-shadow: inset 0 -1px 0 #0a0d14;
+      flex-wrap: wrap;
+    }
+
+    .shell[data-layout="landscape"] .topbar { flex-wrap: nowrap; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px 6px;
+      min-width: 0;
+    }
+
+    .brand h1 {
+      font: 700 15px/1.1 var(--serif);
+      color: var(--gold);
+      white-space: nowrap;
+      letter-spacing: 0.03em;
+    }
+
+    .clock-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      background: #121722;
+      border: 1px solid var(--line-warm);
+      font-size: 11px;
+      color: var(--gold);
+      white-space: nowrap;
+    }
+
+    .bells {
+      display: inline-flex;
+      gap: 2px;
+      align-items: center;
+    }
+
+    .bell {
+      width: 6px;
+      height: 6px;
+      border: 1px solid var(--gold-dim);
+      background: #151b26;
+    }
+    .bell.lit { background: var(--gold); border-color: #fff2c6; }
+
+    .clues-strip {
+      display: inline-flex;
+      gap: 3px;
+      align-items: center;
+    }
+    .clue-pip {
+      padding: 1px 5px;
+      font-size: 11px;
+      border: 1px solid var(--line);
+      background: #141a24;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .clue-pip.found {
+      border-color: var(--eld);
+      color: var(--eld);
+      background: #142c28;
+      font-weight: 700;
+    }
+
+    .scene-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      margin-inline-start: auto;
+    }
+
+    .scene-tab, .tool-btn {
+      min-height: 30px;
+      padding: 0 8px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .scene-tab[aria-pressed="true"] {
+      background: #2f2618;
+      border-color: var(--gold);
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    .tool-btn[aria-expanded="true"],
+    .tool-btn.active {
+      background: #17302a;
+      border-color: var(--eld);
+      color: var(--eld);
+    }
+
+    [data-presentation^="mobile-"] .topbar { padding: 2px 5px; gap: 4px; }
+    [data-presentation^="mobile-"] .brand h1 { font-size: 13px; }
+    [data-presentation^="mobile-"] .clues-strip { display: none; }
+    [data-presentation^="mobile-"] .scene-tab,
+    [data-presentation^="mobile-"] .tool-btn { min-height: 28px; padding: 0 6px; font-size: 11px; }
+
+    /* ================= 测试与规格工具抽屉（不挡主屏） ================= */
+    .tools-drawer {
+      position: fixed;
+      top: 86px;
+      right: 10px;
+      z-index: 50;
+      width: min(360px, calc(100vw - 20px));
+      max-height: calc(100dvh - 140px);
+      overflow: auto;
+      padding: 10px;
+      background: #141b27fa;
+      border: 2px solid var(--gold);
+      box-shadow: 0 10px 28px #000d;
+      display: grid;
+      gap: 8px;
+    }
+    .shell[data-layout="landscape"] .tools-drawer {
+      top: 44px;
+      max-height: calc(100dvh - 96px);
+    }
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #364255;
+      padding-bottom: 5px;
+    }
+    .drawer-head strong { font-size: 13px; color: var(--gold); }
+    .drawer-close {
+      min-height: 28px;
+      min-width: 56px;
+      padding: 0 8px;
+      border: 1px solid var(--line);
+      background: #222b3b;
+      font-size: 11.5px;
+    }
+    [data-presentation^="mobile-"] .tools-drawer {
+      position: absolute;
+      top: calc(var(--bar-h) + 6px);
+      right: 6px;
+      max-height: calc(100% - var(--bar-h) - 48px);
+    }
+    .tools-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+    }
+    .tools-row label {
+      font-size: 11px;
+      color: var(--muted);
+      min-width: 64px;
+    }
+    .tbtn {
+      min-height: 32px;
+      padding: 0 9px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      font-size: 12px;
+    }
+    .tbtn[aria-pressed="true"] {
+      background: var(--gold);
+      color: #16181f;
+      border-color: #fff0be;
+      font-weight: 700;
+    }
+
+    /* ================= 主舞台两栏/上下布局 ================= */
+    .stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--gap);
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .shell[data-layout="landscape"] .stage {
+      grid-template-columns: minmax(0, 1fr) clamp(265px, 35%, 360px);
+      align-items: stretch;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .shell[data-presentation^="mobile-"] .stage {
+      grid-template-columns: minmax(0, 1fr) clamp(220px, 37%, 290px);
+      min-height: 0;
+      height: 100%;
+    }
+
+    .board-col, .panel-col {
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap);
+    }
+
+    /* 我方精简状态带 */
+    .self-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      font-size: 12px;
+      flex-wrap: wrap;
+    }
+    .self-strip .av {
+      width: 24px;
+      height: 24px;
+      border: 1px solid var(--gold);
+      background: #181e2a;
+      flex: 0 0 auto;
+    }
+    .self-strip strong { color: var(--gold); }
+    .stat-chip {
+      padding: 1px 5px;
+      background: #121722;
+      border: 1px solid #354153;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .stat-chip.ap { border-color: var(--eld-dim); color: var(--eld); }
+    .stat-chip.chips { border-color: var(--gold-dim); color: var(--gold); }
+    .self-strip .log-mini {
+      margin-inline-start: auto;
+      color: var(--muted);
+      font-size: 11px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 240px;
+    }
+    [data-presentation^="mobile-"] .self-strip { padding: 3px 6px; gap: 5px; font-size: 11px; }
+    [data-presentation^="mobile-"] .self-strip .log-mini { display: none; }
+
+    /* ================= 棋盘容器（带点按穿透短提示） ================= */
+    .board-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      background: #111620;
+      border: 1px solid var(--line);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 180ms 同桌共响点按穿透短提示（继承 #75 定案：pointer-events: none） */
+    .cue-banner {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 8px;
+      z-index: 20;
+      margin-inline: auto;
+      width: fit-content;
+      max-width: calc(100% - 16px);
+      padding: 6px 10px;
+      background: #361d1ee8;
+      border: 2px solid var(--gold);
+      color: #fff2d4;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 4px 14px #000b;
+      pointer-events: none;
+    }
+
+    /* ================= 资产规格标尺浮条（可开关） ================= */
+    .spec-overlay {
+      padding: 6px 8px;
+      background: #0d161df2;
+      border-top: 2px solid var(--eld);
+      font-size: 11px;
+      line-height: 1.45;
+      color: #cfeae0;
+      display: grid;
+      gap: 4px;
+    }
+    .spec-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 4px 10px;
+    }
+    .spec-kv strong { color: var(--gold); font-weight: 700; }
+    .spec-kv code {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: #9bf2ca;
+      background: #142725;
+      padding: 0 3px;
+    }
+
+    /* ================= 右侧/下方行动面板 ================= */
+    .action-panel {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      overflow: auto;
+    }
+    [data-presentation^="mobile-"] .action-panel { padding: 5px 6px; gap: 4px; }
+
+    .panel-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      border-bottom: 1px solid #303a4c;
+      padding-bottom: 4px;
+    }
+    .panel-head h2 {
+      font: 700 14px/1.2 var(--serif);
+      color: var(--ink);
+    }
+    .panel-head .sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .clash-tag, .eld-tag, .gold-tag {
+      display: inline-block;
+      padding: 1px 5px;
+      font-size: 10.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+    .clash-tag {
+      background: var(--danger-bg);
+      border: 1px solid var(--danger);
+      color: #ffd3cf;
+    }
+    .eld-tag {
+      background: #132d27;
+      border: 1px solid var(--eld);
+      color: var(--eld);
+    }
+    .gold-tag {
+      background: #302514;
+      border: 1px solid var(--gold);
+      color: var(--gold);
+    }
+
+    /* =====================================================================
+       变体 A：画卷舞台 · 徽章挂件
+       - 320×180 完整像素全景场景（严格 16:9 锁定坐标零飘移）
+       - 24×24 像素假面头像圆章，撞点时弧形散开
+       - 64×48 带图竖式行动卡（横滑/双列）
+    ===================================================================== */
+    .va-stage-outer {
+      position: relative;
+      flex: 1 1 auto;
+      display: grid;
+      place-items: center;
+      background: #0c1018;
+      padding: 4px;
+      min-height: 215px;
+    }
+    .va-canvas {
+      position: relative;
+      width: 100%;
+      max-height: 100%;
+      aspect-ratio: 16 / 9;
+      background: #101520;
+      border: 1px solid #3a4457;
+      overflow: hidden;
+    }
+    .shell[data-layout="landscape"] .va-canvas {
+      width: auto;
+      height: 100%;
+      max-width: 100%;
+    }
+    .va-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+    }
+    .va-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* 场景内热区兴趣点 */
+    .va-pin {
+      position: absolute;
+      left: var(--x);
+      top: var(--y);
+      transform: translate(-50%, -50%);
+      min-width: 78px;
+      min-height: 44px;
+      padding: 3px 7px;
+      background: #121822d8;
+      border: 2px solid #96a4b5;
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      box-shadow: 0 3px 10px #000b;
+      z-index: 4;
+    }
+    .va-pin strong { font-size: 12px; line-height: 1.15; white-space: nowrap; }
+    .va-pin small { font-size: 10px; color: var(--muted); white-space: nowrap; }
+    .va-pin[aria-pressed="true"] {
+      border-color: var(--gold);
+      background: #2b2114e8;
+      box-shadow: 0 0 0 2px #f0c46c55, 0 4px 12px #000c;
+      z-index: 6;
+    }
+    .va-pin.clash { border-color: var(--danger); }
+    .va-pin.secret { border-style: dashed; border-color: var(--eld); color: var(--eld); }
+    .va-pin.ghost {
+      min-width: 58px;
+      min-height: 24px;
+      padding: 2px 5px;
+      background: #111621b8;
+      border: 1px solid #485366;
+      color: #8a95a6;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* 24x24 头像圆章（环绕兴趣点底部展开） */
+    .va-badges {
+      position: absolute;
+      left: var(--x);
+      top: calc(var(--y) + 21px);
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      z-index: 8;
+      pointer-events: none;
+    }
+    .va-medallion {
+      position: relative;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid var(--ring, #9db1c7);
+      background: #151b26;
+      overflow: hidden;
+      box-shadow: 0 2px 6px #000c;
+      flex: 0 0 auto;
+    }
+    .va-medallion img { width: 100%; height: 100%; }
+    .va-medallion.self {
+      width: 34px;
+      height: 34px;
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px #141822, 0 0 0 4px var(--gold);
+    }
+    .va-self-crown {
+      position: absolute;
+      top: -12px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 0 4px;
+      background: var(--gold);
+      color: #16181f;
+      font-size: 9px;
+      font-weight: 800;
+      line-height: 13px;
+      white-space: nowrap;
+    }
+    .va-med-wrap { position: relative; display: inline-flex; flex-direction: column; align-items: center; }
+    .va-med-name {
+      margin-top: 1px;
+      padding: 0 3px;
+      background: #111620e6;
+      font-size: 9.5px;
+      line-height: 12px;
+      color: var(--ring, #dce4ef);
+      white-space: nowrap;
+    }
+    .va-med-wrap.self .va-med-name { color: var(--gold); font-weight: 700; }
+
+    /* 融合版 D：在 320×180 整幅画卷上落位 32×32 全身像素小人 + 几何双编码 */
+    .vd-figures {
+      position: absolute;
+      left: var(--x);
+      top: calc(var(--y) + 21px);
+      transform: translateX(-50%);
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      z-index: 8;
+      pointer-events: none;
+    }
+    .vd-fig {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 1px 2px;
+      background: #10151fe0;
+      border: 1px solid var(--ring, #7d8ea6);
+      box-shadow: 0 2px 6px #000d;
+    }
+    .vd-fig.self {
+      border: 2px solid var(--gold);
+      background: #2b2214f2;
+      box-shadow: 0 0 0 1px #10141e, 0 0 8px #f0c46c77;
+      z-index: 2;
+    }
+    .vd-fig img { width: var(--role-px, 32px); height: var(--role-px, 32px); }
+    .vd-fig-tag {
+      font-size: 9px;
+      line-height: 11px;
+      color: var(--ring, #e0e8f5);
+      white-space: nowrap;
+    }
+    .vd-fig.self .vd-fig-tag { color: var(--gold); font-weight: 800; }
+    .vd-target-pip {
+      position: absolute;
+      top: 1px;
+      right: 1px;
+      padding: 0 2px;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger);
+      color: #ffd3cf;
+      font-size: 8px;
+      line-height: 10px;
+      font-weight: 700;
+    }
+
+    /* 融合版 D：防误触底部固定确认栏（先点卡预览，再点确认执行） */
+    .confirm-dock {
+      position: sticky;
+      bottom: -8px;
+      z-index: 5;
+      margin: auto -8px -8px;
+      padding: 6px 8px 8px;
+      background: var(--surface);
+      border-top: 1px solid #3c485c;
+      display: grid;
+      gap: 4px;
+    }
+    .confirm-preview {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 7px;
+      background: #121824;
+      border: 1px solid #3c485c;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .confirm-preview strong { color: var(--gold); }
+    .confirm-cta {
+      min-height: 44px;
+      padding: 6px 10px;
+      border: 2px solid var(--gold);
+      background: #3d2e15;
+      color: #fff5d6;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      box-shadow: 0 3px 10px #000a;
+    }
+    .confirm-cta:hover:not(:disabled) { background: #4f3b1a; }
+    .confirm-cta:disabled {
+      opacity: 0.48;
+      border-color: var(--line);
+      background: #1c222e;
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+    @media (max-height: 460px) and (orientation: landscape) {
+      .shell[data-layout="landscape"] .vd-fig img { width: 26px; height: 26px; }
+      .shell[data-layout="landscape"] .confirm-dock { bottom: -5px; margin: auto -6px -5px; padding: 4px 6px 5px; }
+      .shell[data-layout="landscape"] .confirm-cta { min-height: 36px; font-size: 12px; padding: 4px 8px; }
+      .shell[data-layout="landscape"] .confirm-preview { padding: 2px 6px; font-size: 10.5px; }
+      .shell[data-layout="landscape"] .va-card { min-height: 134px; padding: 5px; gap: 3px; }
+    }
+
+    /* 变体 A：带图竖式行动卡（64×48 像素插图） */
+    .va-card-rail {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(142px, 152px);
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scroll-snap-type: x proximity;
+    }
+    .shell[data-layout="landscape"] .va-card-rail {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-columns: auto;
+      overflow-x: visible;
+    }
+    .va-card {
+      scroll-snap-align: start;
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+      padding: 6px;
+      gap: 5px;
+      background: var(--panel);
+      border: 2px solid var(--line);
+      box-shadow: inset 0 0 0 1px #10151f;
+      min-height: 162px;
+    }
+    .va-card:hover { border-color: var(--gold-dim); }
+    .va-card.selected { border-color: var(--gold); background: #29241b; }
+    .va-card.forbidden { border-color: #9e4b62; background: #261822; }
+    .va-card.locked { opacity: 0.48; cursor: not-allowed; }
+    .va-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+    }
+    .va-card-top strong {
+      font: 700 12px/1.2 var(--serif);
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cost-badge {
+      flex: 0 0 auto;
+      padding: 1px 5px;
+      background: #101620;
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .cost-badge.ap { border-color: var(--eld); color: var(--eld); }
+    .va-card-art {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #101520;
+      border: 1px solid #353f52;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+    }
+    .va-card-art img { width: 100%; height: 100%; object-fit: cover; }
+    .va-card-art img.sprite-fit { width: 64px; height: 64px; object-fit: contain; }
+    .va-gain { font-size: 11px; color: #d8f2e4; line-height: 1.3; }
+    .va-cost-text { font-size: 10.5px; color: #f0b0a8; line-height: 1.3; margin-top: auto; }
+
+    /* =====================================================================
+       变体 B：拼贴地标 · 像素小人
+       - 32×32 石砖无缝底板 + 独立 64×64 硬边像素地标贴片
+       - 32×32（可切换 48×48）全身像素小人 + 几何底座（◇/▲/■/●/★/✚）
+       - 紧凑横式行动条卡（左 32px 图 + 中收益/代价两行 + 右大号 AP/蓝印）
+    ===================================================================== */
+    .vb-board {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 225px;
+      padding: 8px;
+      background:
+        radial-gradient(ellipse at 50% 32%, #f0c46c1f, transparent 62%),
+        radial-gradient(ellipse at 18% 72%, #68d6a614, transparent 50%),
+        url("m4-board-art/tile-stone-32.png") repeat;
+      background-size: auto, auto, 64px 64px;
+      image-rendering: pixelated;
+      display: grid;
+      align-content: center;
+      gap: 8px;
+      overflow: auto;
+    }
+    .shell[data-layout="landscape"] .vb-board { min-height: 0; align-content: start; padding: 6px; }
+    [data-presentation^="mobile-"] .vb-board { padding: 5px; min-height: 0; align-content: start; }
+
+    .vb-hall-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      align-items: end;
+    }
+
+    .vb-poi-tile {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 4px 6px;
+      min-height: 152px;
+      background: #141a26c8;
+      border: 2px solid #4a576b;
+      box-shadow: inset 0 -4px 0 #0c1018;
+      text-align: center;
+    }
+    .vb-poi-tile:hover { border-color: var(--gold-dim); }
+    .vb-poi-tile[aria-pressed="true"] {
+      border-color: var(--gold);
+      background: #252019dc;
+      box-shadow: inset 0 0 0 1px var(--gold), 0 0 14px #f0c46c33;
+    }
+    .vb-poi-tile.clash { border-color: var(--danger); }
+
+    .vb-pedestal {
+      position: relative;
+      width: 64px;
+      height: 64px;
+      display: grid;
+      place-items: center;
+    }
+    .vb-pedestal::after {
+      content: "";
+      position: absolute;
+      bottom: -2px;
+      width: 56px;
+      height: 10px;
+      border-radius: 50%;
+      background: #080b12b8;
+      border: 1px solid #4b586a;
+      z-index: 0;
+    }
+    .vb-poi-tile[aria-pressed="true"] .vb-pedestal::after {
+      border-color: var(--gold);
+      box-shadow: 0 0 8px #f0c46c66;
+    }
+    .vb-pedestal img { position: relative; z-index: 1; width: 64px; height: 64px; }
+    [data-presentation^="mobile-"] .vb-pedestal,
+    [data-presentation^="mobile-"] .vb-pedestal img { width: 52px; height: 52px; }
+    [data-presentation^="mobile-"] .vb-poi-tile { min-height: 120px; padding: 5px 3px 4px; }
+
+    .vb-poi-title {
+      font: 700 12.5px/1.15 var(--serif);
+      color: var(--ink);
+    }
+
+    /* 变体 B：全身像素小人队列槽（撞点整齐排开绝不挡脸） */
+    .vb-roster {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      min-height: 44px;
+      padding-top: 3px;
+      border-top: 1px dashed #394456;
+    }
+    .vb-figure {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2px 3px;
+      background: #10151fd8;
+      border: 1px solid #3c485c;
+    }
+    .vb-figure.self {
+      border-color: var(--gold);
+      background: #2b2214ee;
+      box-shadow: 0 0 0 1px var(--gold);
+    }
+    .vb-figure img {
+      width: var(--role-px, 32px);
+      height: var(--role-px, 32px);
+    }
+    .vb-fig-tag {
+      font-size: 9.5px;
+      line-height: 12px;
+      color: var(--ring, #dce4ef);
+      white-space: nowrap;
+    }
+    .vb-figure.self .vb-fig-tag { color: var(--gold); font-weight: 700; }
+
+    /* 变体 B 岔路：节点拓扑网盘 + 48×48 独立建筑贴片 + SVG 硬边折线 */
+    .vb-topo {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 235px;
+    }
+    .vb-topo svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .vb-node {
+      position: absolute;
+      left: var(--x);
+      top: var(--y);
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 4px 6px;
+      background: #141b28ee;
+      border: 2px solid #59677d;
+      min-width: 78px;
+      min-height: 44px;
+      z-index: 4;
+    }
+    .vb-node.current { border-color: var(--gold); background: #262015ee; }
+    .vb-node.open { border-color: #c9b27c; }
+    .vb-node.open[aria-pressed="true"] {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px #f0c46c55;
+      background: #2c2416f5;
+    }
+    .vb-node.secret { border-style: dashed; border-color: var(--eld); }
+    .vb-node.fog {
+      min-width: 58px;
+      min-height: 26px;
+      padding: 2px 5px;
+      border: 1px solid #394456;
+      background: #121721c0;
+      color: #7c8799;
+      font-size: 10px;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .vb-node img { width: 42px; height: 42px; }
+    .vb-node strong { font-size: 11px; line-height: 1.1; white-space: nowrap; }
+    .vb-votes { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; }
+    .vb-vdot {
+      font-size: 9.5px;
+      padding: 0 3px;
+      background: #0d121b;
+      border: 1px solid var(--ring, #99abc2);
+      color: var(--ring, #dce4ef);
+    }
+
+    /* 变体 B：紧凑横式行动条卡（竖屏无滚动塞下全部 3–4 项） */
+    .vb-action-list {
+      display: grid;
+      gap: 5px;
+    }
+    .vb-strip-card {
+      display: grid;
+      grid-template-columns: 38px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 7px;
+      min-height: 54px;
+      padding: 5px 7px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--stripe, var(--line-warm));
+      text-align: left;
+    }
+    .vb-strip-card:hover { border-color: var(--gold-dim); }
+    .vb-strip-card.selected { background: #282319; border-color: var(--gold); }
+    .vb-strip-card.locked { opacity: 0.48; cursor: not-allowed; }
+    .vb-strip-thumb {
+      width: 38px;
+      height: 38px;
+      background: #101520;
+      border: 1px solid #3c475c;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+    }
+    .vb-strip-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .vb-strip-body { min-width: 0; display: grid; gap: 2px; }
+    .vb-strip-title {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 700;
+      min-width: 0;
+    }
+    .vb-strip-title > span:first-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .vb-strip-meta {
+      font-size: 11px;
+      line-height: 1.25;
+      color: #cde8da;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+    }
+    .vb-strip-meta .neg { color: #f0aca4; }
+    .vb-stamp {
+      min-width: 42px;
+      padding: 4px 5px;
+      text-align: center;
+      background: #111722;
+      border: 1px solid var(--gold-dim);
+      color: var(--gold);
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .vb-stamp.ap { border-color: var(--eld-dim); color: var(--eld); }
+
+    /* =====================================================================
+       变体 C：透视剧场 · 战术底图
+       - 上 320×80 宽银幕像素氛围窗 + 下高对比纯战术石槽（彻底零误触）
+       - 24×24 职业面具小标 + 横向筹码身份条（6人同点零重叠）
+       - 动作芯片 + 展开大号手账档案卡（96×72 大像素插图）
+    ===================================================================== */
+    .vc-theater {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    .vc-banner {
+      position: relative;
+      height: 82px;
+      flex: 0 0 auto;
+      background: #0d121a;
+      border-bottom: 2px solid var(--line-warm);
+      overflow: hidden;
+    }
+    [data-presentation^="mobile-"] .vc-banner { height: 56px; }
+    .vc-banner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+    }
+    .vc-banner-caption {
+      position: absolute;
+      inset: auto 0 0 0;
+      padding: 4px 8px;
+      background: linear-gradient(transparent, #0c1018ee 48%);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .vc-banner-caption strong { font: 700 13px/1.2 var(--serif); color: var(--gold); }
+    .vc-banner-caption span { font-size: 11px; color: #d3dbeb; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .vc-tactical-grid {
+      flex: 1 1 auto;
+      padding: 7px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      background: #131924;
+      align-content: stretch;
+    }
+    .shell[data-layout="portrait"] .vc-tactical-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .vc-slot {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 7px;
+      background: var(--panel);
+      border: 2px solid #445063;
+      text-align: left;
+      min-height: 66px;
+    }
+    .vc-slot[aria-pressed="true"] {
+      border-color: var(--gold);
+      background: #272219;
+    }
+    .vc-slot.clash { border-left: 4px solid var(--danger); }
+    .vc-slot-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .vc-slot-icon {
+      width: 34px;
+      height: 34px;
+      flex: 0 0 auto;
+      background: #101520;
+      border: 1px solid #3c475a;
+      display: grid;
+      place-items: center;
+    }
+    .vc-slot-icon img { width: 32px; height: 32px; }
+    .vc-slot-head strong { font: 700 13px/1.15 var(--serif); display: block; }
+    .vc-slot-head small { font-size: 10.5px; color: var(--muted); display: block; }
+
+    /* 横向筹码身份条（6人同点清晰不重叠） */
+    .vc-chips-list {
+      display: grid;
+      gap: 3px;
+      width: 100%;
+    }
+    .vc-person-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 5px;
+      background: #131823;
+      border: 1px solid #333e50;
+      font-size: 11px;
+    }
+    .vc-person-row.self {
+      background: #2f2515;
+      border-color: var(--gold);
+      color: var(--gold);
+      font-weight: 700;
+    }
+    .vc-person-row img { width: 18px; height: 18px; flex: 0 0 auto; border: 1px solid #4a5568; }
+    .vc-person-row .score { margin-inline-start: auto; font-variant-numeric: tabular-nums; color: var(--gold); }
+    .vc-target-dot {
+      padding: 0 3px;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger);
+      color: #ffd0cb;
+      font-size: 9.5px;
+    }
+
+    /* 变体 C 岔路：顶部迷你拓扑条 + 下方大传闻卡片墙 */
+    .vc-mini-topo {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 8px;
+      background: #101520;
+      border-bottom: 1px solid #313b4d;
+      font-size: 11px;
+      color: var(--muted);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .vc-mini-node {
+      padding: 2px 6px;
+      border: 1px solid #3c475a;
+      background: #192130;
+    }
+    .vc-mini-node.here { border-color: var(--gold); color: var(--gold); font-weight: 700; }
+    .vc-mini-node.open { border-color: #9e8a62; color: var(--ink); }
+    .vc-mini-node.sec { border-style: dashed; border-color: var(--eld); color: var(--eld); }
+
+    .vc-rumor-wall {
+      flex: 1 1 auto;
+      padding: 7px;
+      display: grid;
+      gap: 6px;
+      overflow: auto;
+      background: #131924;
+    }
+    .vc-rumor-card {
+      display: grid;
+      grid-template-columns: 48px minmax(0, 1fr);
+      gap: 8px;
+      padding: 8px;
+      background: var(--panel);
+      border: 2px solid #475368;
+      text-align: left;
+      align-items: start;
+    }
+    .vc-rumor-card[aria-pressed="true"] { border-color: var(--gold); background: #292217; }
+    .vc-rumor-card.secret { border-style: dashed; border-color: var(--eld); }
+    .vc-rumor-card img { width: 48px; height: 48px; background: #101520; border: 1px solid #3b4659; }
+    .vc-rumor-quote { font-size: 11.5px; color: #d5ddEA; font-style: italic; margin: 3px 0; }
+
+    /* 变体 C：超薄动作芯片 + 焦点展开大号手账档案卡（96×72） */
+    .vc-chip-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+    }
+    .vc-chip {
+      min-height: 44px;
+      padding: 5px 7px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+    }
+    .vc-chip[aria-pressed="true"] {
+      border-color: var(--gold);
+      background: #2c2417;
+      color: var(--gold);
+    }
+    .vc-chip.locked { opacity: 0.45; cursor: not-allowed; }
+    .vc-dossier {
+      padding: 8px;
+      background: #141b27;
+      border: 2px solid var(--line-warm);
+      display: grid;
+      gap: 6px;
+    }
+    .vc-dossier-top {
+      display: grid;
+      grid-template-columns: 96px minmax(0, 1fr);
+      gap: 8px;
+      align-items: start;
+    }
+    .vc-dossier-art {
+      width: 96px;
+      height: 72px;
+      border: 1px solid var(--line-warm);
+      background: #0d121a;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+    }
+    .vc-dossier-art img { width: 100%; height: 100%; object-fit: cover; }
+    .vc-dossier-art img.sprite-fit { width: 64px; height: 64px; object-fit: contain; }
+    .vc-dossier h3 { font: 700 14px/1.2 var(--serif); color: var(--gold); }
+    .vc-dossier-flavor { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .vc-dossier-cols {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 11.5px;
+    }
+    .vc-box { padding: 5px 6px; border: 1px solid #354153; background: #1a2230; }
+    .vc-box.gain { border-color: var(--eld-dim); color: #d3f3e3; }
+    .vc-box.risk { border-color: #7c3b3d; color: #f4bbb4; }
+    .vc-exec-btn {
+      min-height: 40px;
+      border: 1px solid var(--gold);
+      background: #3a2c16;
+      color: #fff3cf;
+      font-weight: 700;
+    }
+
+    /* ================= 共斗战场态势通用区（聚焦检验手牌与遮挡） ================= */
+    .combat-arena {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 0;
+      padding: 7px;
+      display: grid;
+      gap: 6px;
+      align-content: space-between;
+      overflow: auto;
+      background:
+        radial-gradient(ellipse at 50% 18%, #68d6a61a, transparent 58%),
+        linear-gradient(180deg, #161d2b, #10151f);
+    }
+    .enemy-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      min-width: 0;
+    }
+    .shell[data-layout="portrait"] .enemy-row {
+      grid-template-columns: 1fr;
+    }
+    .enemy-box {
+      display: grid;
+      grid-template-columns: 48px minmax(0, 1fr);
+      gap: 6px;
+      padding: 5px 6px;
+      background: #1a202e;
+      border: 1px solid #594452;
+      align-items: center;
+      min-width: 0;
+    }
+    .enemy-box > div { min-width: 0; }
+    .enemy-box img { width: 48px; height: 36px; border: 1px solid #483846; }
+    .hp-bar {
+      height: 6px;
+      background: #10131b;
+      border: 1px solid #475061;
+      margin: 2px 0;
+    }
+    .hp-fill { height: 100%; background: var(--danger); }
+    .intent-line {
+      font-size: 10.5px;
+      line-height: 1.25;
+      color: #ffd2c9;
+      background: var(--danger-bg);
+      padding: 2px 4px;
+      border-left: 2px solid var(--danger);
+    }
+    .party-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+      min-width: 0;
+    }
+    .ally-chip {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 5px;
+      background: #151c29;
+      border: 1px solid #394458;
+      font-size: 11px;
+      min-width: 0;
+    }
+    .ally-chip.self { border-color: var(--gold); }
+    .ally-chip.targeted { border-color: var(--danger); background: #26181f; }
+    .ally-chip img { width: 22px; height: 22px; flex: 0 0 auto; }
+    .block-btn {
+      margin-inline-start: auto;
+      min-height: 26px;
+      padding: 0 5px;
+      font-size: 10px;
+      border: 1px solid var(--gold);
+      background: #2e2315;
+      color: var(--gold);
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+    .block-btn[aria-pressed="true"] { background: var(--gold); color: #16181f; font-weight: 800; }
+
+    .stance-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 3px;
+      min-width: 0;
+    }
+    .stance-btn {
+      min-height: 34px;
+      padding: 2px 3px;
+      background: #141b27;
+      border: 1px solid var(--line);
+      font-size: 10.5px;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .stance-btn[aria-pressed="true"] {
+      border-color: var(--eld);
+      background: #17302a;
+      color: var(--eld);
+      font-weight: 700;
+    }
+
+    /* ================= 矮横屏紧凑适配（兼顾真机横屏与 844×390 模拟） ================= */
+    @media (max-height: 460px) and (orientation: landscape) {
+      .shell[data-layout="landscape"] {
+        --gap: 4px;
+        padding: 4px 6px 38px;
+      }
+      .shell[data-layout="landscape"] .topbar {
+        min-height: 30px;
+        padding: 2px 5px;
+      }
+      .shell[data-layout="landscape"] .brand h1 { font-size: 13.5px; }
+      .shell[data-layout="landscape"] .scene-tab,
+      .shell[data-layout="landscape"] .tool-btn { min-height: 26px; padding: 0 6px; font-size: 11px; }
+      .shell[data-layout="landscape"] .self-strip { padding: 3px 6px; gap: 5px; font-size: 11px; flex-wrap: nowrap; overflow: hidden; }
+      .shell[data-layout="landscape"] .self-strip .av { width: 20px; height: 20px; }
+      .shell[data-layout="landscape"] .self-strip .log-mini { display: none; }
+      .shell[data-layout="landscape"] .action-panel { padding: 5px 6px; gap: 4px; }
+      .shell[data-layout="landscape"] .vb-poi-tile { min-height: 0; padding: 5px 3px 4px; gap: 3px; }
+      .shell[data-layout="landscape"] .vb-pedestal,
+      .shell[data-layout="landscape"] .vb-pedestal img { width: 48px; height: 48px; }
+      .shell[data-layout="landscape"] .vb-strip-card { min-height: 46px; padding: 4px 6px; }
+      .shell[data-layout="landscape"] .vc-banner { height: 50px; }
+      .shell[data-layout="landscape"] .vc-dossier { padding: 6px; gap: 4px; }
+      .shell[data-layout="landscape"] .vc-dossier-top { grid-template-columns: 76px minmax(0, 1fr); gap: 6px; }
+      .shell[data-layout="landscape"] .vc-dossier-art { width: 76px; height: 57px; }
+      .shell[data-layout="landscape"] .vc-exec-btn { min-height: 32px; font-size: 12px; }
+      .shell[data-layout="landscape"] .combat-arena { padding: 5px; gap: 4px; }
+      .shell[data-layout="landscape"] .switcher { bottom: 3px; padding: 1px 4px; }
+      .shell[data-layout="landscape"] .switcher button { min-width: 28px; min-height: 28px; font-size: 15px; }
+      .shell[data-layout="landscape"] .switcher output { min-width: 10em; font-size: 11px; }
+    }
+
+    /* ================= 底部浮动变体切换条（UI.md 硬规范） ================= */
+    .switcher {
+      position: fixed;
+      z-index: 40;
+      bottom: max(4px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 4px;
+      background: #0d121cf5;
+      border: 2px solid var(--gold);
+      border-radius: 999px;
+      box-shadow: 0 4px 16px #000d;
+      white-space: nowrap;
+    }
+    [data-presentation^="mobile-"] .switcher {
+      position: absolute;
+      bottom: 3px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 1px 3px;
+    }
+    .switcher button {
+      min-width: 34px;
+      min-height: 32px;
+      border: 0;
+      background: transparent;
+      color: var(--gold);
+      font-size: 17px;
+      font-weight: 800;
+      border-radius: 999px;
+    }
+    .switcher output {
+      min-width: 11.5em;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff6de;
+      padding: 0 4px;
+    }
+    [data-presentation^="mobile-"] .switcher button { min-width: 26px; min-height: 26px; font-size: 14px; }
+    [data-presentation^="mobile-"] .switcher output { min-width: 9.5em; font-size: 11px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main id="shell" class="shell" data-layout="portrait" data-presentation="page">
+    <header class="topbar">
+      <div class="brand">
+        <h1 id="scene-heading">假面宴会大厅</h1>
+        <span class="clock-pill" title="午夜六格钟声（11:30 → 12:00）">
+          <span>11:30</span>
+          <span class="bells" id="bells" aria-label="午夜钟声 0/6"></span>
+        </span>
+        <span class="clues-strip" id="clues-strip" aria-label="三条核心真相线索"></span>
+      </div>
+      <div class="scene-tabs" role="group" aria-label="切换同一局面的检验视图">
+        <button type="button" class="scene-tab" data-view="hall" aria-pressed="true">大厅探索</button>
+        <button type="button" class="scene-tab" data-view="crossroads" aria-pressed="false">岔路揭图</button>
+        <button type="button" class="scene-tab" data-view="combat" aria-pressed="false">行动卡·首战</button>
+        <button type="button" class="tool-btn" id="spec-toggle" aria-pressed="false">规格标尺</button>
+        <button type="button" class="tool-btn" id="tools-toggle" aria-expanded="false" aria-controls="tools-drawer">检视工具</button>
+      </div>
+    </header>
+
+    <div class="stage">
+      <section class="board-col">
+        <div class="self-strip" id="self-strip"></div>
+        <div class="board-wrap" id="board-wrap">
+          <div id="board-host" style="display:flex;flex-direction:column;flex:1 1 auto;min-height:0;"></div>
+          <p class="cue-banner" id="cue-banner" hidden aria-live="polite">
+            [全桌提示] 苏砚已先一步贴近拍卖高台——同点撞车解锁「队内阴招」！（提示可点按穿透）
+          </p>
+        </div>
+        <section class="spec-overlay" id="spec-overlay" hidden aria-label="实时像素与资产规格标尺"></section>
+      </section>
+
+      <aside class="panel-col">
+        <section class="action-panel" id="action-panel" aria-label="当前兴趣点与行动卡"></section>
+      </aside>
+    </div>
+
+    <section class="tools-drawer" id="tools-drawer" hidden aria-label="原型横竖屏与压测工具">
+      <div class="drawer-head">
+        <strong>原型检视与压测工具</strong>
+        <button type="button" class="drawer-close" id="drawer-close">关闭 ✕</button>
+      </div>
+      <div class="tools-row">
+        <label>屏幕布局</label>
+        <button type="button" class="tbtn" data-layout-choice="auto" aria-pressed="true">自动</button>
+        <button type="button" class="tbtn" data-layout-choice="portrait" aria-pressed="false">竖屏</button>
+        <button type="button" class="tbtn" data-layout-choice="landscape" aria-pressed="false">横屏</button>
+      </div>
+      <div class="tools-row">
+        <label>拥挤压测</label>
+        <button type="button" class="tbtn" data-crowd="4" aria-pressed="true">4 人同桌</button>
+        <button type="button" class="tbtn" data-crowd="6" aria-pressed="false">6 人极限撞点</button>
+      </div>
+      <div class="tools-row">
+        <label>岔路密道</label>
+        <button type="button" class="tbtn" data-secret="0" aria-pressed="false">未解锁隐藏</button>
+        <button type="button" class="tbtn" data-secret="1" aria-pressed="true">持钥匙现形</button>
+      </div>
+      <div class="tools-row">
+        <label>小人像素</label>
+        <button type="button" class="tbtn" data-role-px="32" aria-pressed="true">32×32 (轻量)</button>
+        <button type="button" class="tbtn" data-role-px="48" aria-pressed="false">48×48 (高清)</button>
+      </div>
+      <div class="tools-row">
+        <label>同桌体验</label>
+        <button type="button" class="tbtn" id="fire-cue">触发 180ms 木槌提示</button>
+        <button type="button" class="tbtn" id="reset-btn">重置局面</button>
+      </div>
+    </section>
+
+    <nav class="switcher" aria-label="切换棋盘呈现方案（也可按左右方向键）">
+      <button type="button" data-cycle="-1" aria-label="上一方案">‹</button>
+      <output id="variant-out" aria-live="polite"></output>
+      <button type="button" data-cycle="1" aria-label="下一方案">›</button>
+    </nav>
+  </main>
+
+  <script>
+    const VARIANTS = [
+      { key: "A", name: "A · 画卷舞台 · 徽章挂件" },
+      { key: "B", name: "B · 拼贴地标 · 像素小人" },
+      { key: "C", name: "C · 透视剧场 · 战术底图" },
+      { key: "D", name: "D · 融合定案（A景+B人+防误触确认）" },
+    ];
+
+    const PLAYERS_ALL = [
+      { id: "me", name: "我", symbol: "◇", role: "怪盗", roleKey: "thief", chips: 120, hp: 10, maxHp: 10, shield: 0, ring: "#f0c46c", poi: "podium", vote: "W1", isSelf: true },
+      { id: "tang", name: "谢棠", symbol: "▲", role: "保镖", roleKey: "bodyguard", chips: 140, hp: 8, maxHp: 12, shield: 2, ring: "#f2a988", poi: "chandelier", vote: "E1", targeted: true },
+      { id: "yan", name: "苏砚", symbol: "■", role: "秘术师", roleKey: "occultist", chips: 95, hp: 9, maxHp: 10, shield: 0, ring: "#89d6b8", poi: "podium", vote: "W1" },
+      { id: "zhou", name: "林舟", symbol: "●", role: "学者", roleKey: "scholar", chips: 110, hp: 10, maxHp: 10, shield: 0, ring: "#9ec4f2", poi: "cart", vote: "W1" },
+      { id: "lu", name: "陆沉", symbol: "★", role: "怪医", roleKey: "doctor", chips: 85, hp: 10, maxHp: 10, shield: 0, ring: "#c7a8f2", poi: "podium", vote: "E2" },
+      { id: "ye", name: "周野", symbol: "✚", role: "赌徒", roleKey: "gambler", chips: 130, hp: 9, maxHp: 10, shield: 0, ring: "#eb94b0", poi: "chandelier", vote: "E1" },
+    ];
+
+    const POIS = [
+      {
+        id: "podium",
+        name: "拍卖高台",
+        short: "金丝信封 · 残页 · 触须",
+        sprite: "m4-board-art/poi-podium.png",
+        ax: 20, ay: 63,
+        actions: [
+          {
+            id: "a-invite",
+            title: "顺走金丝邀请函",
+            tag: "通用",
+            ap: 15,
+            art64: "m4-board-art/card-key-64x48.png",
+            art96: "m4-board-art/card-key-96x72.png",
+            thumb: "m4-board-art/poi-podium.png",
+            spriteFit: false,
+            flavor: "趁克劳德化雾离场的半拍，将讲台上的烫金信封抽进风衣内袋。",
+            gain: "获跨房道具[金丝邀请函]，公开筹码 +20",
+            risk: "惊动台上触须，首战开场被侍者集火",
+            effect: "invite",
+          },
+          {
+            id: "a-roster",
+            title: "翻找嘉宾花名册",
+            tag: "真相线索 A",
+            tagKind: "eld",
+            ap: 10,
+            art64: "m4-board-art/poi-podium.png",
+            art96: "m4-board-art/poi-podium.png",
+            thumb: "m4-board-art/poi-podium.png",
+            spriteFit: true,
+            flavor: "台下散落的火漆残页里，主持人的名字被粗暴涂改成“克劳德”。",
+            gain: "点亮全队「真相 A：瓦尔」并记首次署名",
+            risk: "仅获情报，不产生当场拍品筹码",
+            effect: "clueA",
+          },
+          {
+            id: "a-hair",
+            title: "询问发型",
+            tag: "冷面荒诞",
+            tagKind: "gold",
+            ap: 15,
+            art64: "m4-board-art/card-claude-64x48.png",
+            art96: "m4-board-art/card-claude-96x72.png",
+            thumb: "m4-board-art/card-claude-64x48.png",
+            spriteFit: false,
+            flavor: "你礼貌地向摘帽后的克劳德请教触须的打理方式。大厅陷入三秒寂静。",
+            gain: "打断开场仪式，侍者首回合少一次蓄力",
+            risk: "克劳德明显动怒，侍者首战优先盯死你",
+            effect: "hair",
+          },
+          {
+            id: "a-cloth",
+            title: "掀桌布盖头",
+            tag: "队内阴招",
+            tagKind: "clash",
+            requiresClash: true,
+            ap: 10,
+            art64: "m4-board-art/poi-podium.png",
+            art96: "m4-board-art/poi-podium.png",
+            thumb: "m4-board-art/poi-podium.png",
+            spriteFit: true,
+            flavor: "同台抢物时顺手抖起红丝绒桌布，把身旁队友整个人罩了个严实。",
+            gain: "抢走同点唯一拍品，获 +15 恶作剧筹码",
+            risk: "目标首战少抽 1 牌，且当拍解锁地图单挑",
+            effect: "clash",
+          },
+        ],
+      },
+      {
+        id: "chandelier",
+        name: "香槟塔与吊灯",
+        short: "长桌掩体 · 拉绳机关",
+        sprite: "m4-board-art/poi-chandelier.png",
+        ax: 51, ay: 42,
+        actions: [
+          {
+            id: "c-cover",
+            title: "推倒长桌筑掩体",
+            tag: "通用",
+            ap: 10,
+            art64: "m4-board-art/poi-chandelier.png",
+            art96: "m4-board-art/poi-chandelier.png",
+            thumb: "m4-board-art/poi-chandelier.png",
+            spriteFit: true,
+            flavor: "迅速放倒橡木餐桌，替全桌挡住侍者端着银盘冲锋的第一波撞击。",
+            gain: "首战全队开局获得 +3 护盾",
+            risk: "无个人筹码，纯公益打底",
+            effect: "shield",
+          },
+          {
+            id: "c-rope",
+            title: "割断吊灯拉绳",
+            tag: "高风险检定",
+            tagKind: "gold",
+            ap: 20,
+            art64: "m4-board-art/card-chandelier-64x48.png",
+            art96: "m4-board-art/card-chandelier-96x72.png",
+            thumb: "m4-board-art/card-chandelier-64x48.png",
+            spriteFit: false,
+            flavor: "抽刀削断绷紧的吊灯麻绳，试图用整盏水晶吊灯提前解决一只侍者。",
+            gain: "通过直接砸掉一只侍者半管血",
+            risk: "翻车砸偏溅出热蜡油，伤及随机队友",
+            effect: "rope",
+          },
+          {
+            id: "c-bucket",
+            title: "银冰桶砸晕",
+            tag: "保镖专属",
+            ap: 15,
+            locked: true,
+            art64: "m4-board-art/role-bodyguard-48.png",
+            art96: "m4-board-art/role-bodyguard-48.png",
+            thumb: "m4-board-art/role-bodyguard-32.png",
+            spriteFit: true,
+            flavor: "仅保镖职业可触发：抡起厚重银冰桶精准打断侍者开场蓄力。",
+            gain: "直接眩晕 1 只侍者（当前身份为怪盗）",
+            risk: "未命中职业前置，仅作职业锁标识展示",
+            effect: "none",
+          },
+        ],
+      },
+      {
+        id: "cart",
+        name: "翻倒侍者餐车",
+        short: "补给 · 暗格铜钥匙 · 紫红酒",
+        sprite: "m4-board-art/poi-cart.png",
+        ax: 79, ay: 60,
+        actions: [
+          {
+            id: "t-key",
+            title: "暗格顺走铜钥匙",
+            tag: "怪盗专属",
+            tagKind: "eld",
+            ap: 15,
+            art64: "m4-board-art/card-key-64x48.png",
+            art96: "m4-board-art/card-key-96x72.png",
+            thumb: "m4-board-art/card-key-64x48.png",
+            spriteFit: false,
+            flavor: "戴着白手套探入餐车底沿暗格，无声捻出刻着葡萄藤纹路的铜钥匙。",
+            gain: "得[酒窖铜钥匙]，立即揭开岔路密道 E2",
+            risk: "占用 15 行动点，不直接补血回蓝",
+            effect: "key",
+          },
+          {
+            id: "t-supply",
+            title: "搜刮银盘补给",
+            tag: "通用",
+            ap: 10,
+            art64: "m4-board-art/poi-cart.png",
+            art96: "m4-board-art/poi-cart.png",
+            thumb: "m4-board-art/poi-cart.png",
+            spriteFit: true,
+            flavor: "避开洒在地上的不明紫液，从餐布下翻出还密封完好的急救小瓶。",
+            gain: "稳拿 1 瓶回复药水或 1 张公共防护牌",
+            risk: "无真相线索，亦不触发隐藏通道",
+            effect: "supply",
+          },
+          {
+            id: "t-wine",
+            title: "尝一口紫红酒",
+            tag: "冷面赌运",
+            tagKind: "gold",
+            ap: 10,
+            art64: "m4-board-art/card-waiter-64x48.png",
+            art96: "m4-board-art/card-waiter-96x72.png",
+            thumb: "m4-board-art/poi-cart.png",
+            spriteFit: false,
+            flavor: "无视刺鼻的海腥味，你端起倾倒的酒瓶认真抿了一口以评价年份。",
+            gain: "大概率首战回满蓝并得强力职业牌",
+            risk: "翻车微醺，首战单点出牌目标随机偏移",
+            effect: "wine",
+          },
+        ],
+      },
+    ];
+
+    const CROSSROADS = [
+      {
+        id: "W1",
+        name: "雾中食人花温室",
+        wing: "西翼 · 常规（钟声 +1）",
+        rumor: "“玻璃门后飘着甜腻花香，还有谁在用尖细的嗓子学人说话。”",
+        sprite: "m4-board-art/room-greenhouse-48.png",
+        sprite64: "m4-board-art/room-greenhouse.png",
+        ax: 18, ay: 55, tx: 22, ty: 54,
+        secret: false,
+      },
+      {
+        id: "E1",
+        name: "贪婪金库",
+        wing: "东翼 · 常规（钟声 +1）",
+        rumor: "“门缝里漏出晃眼的金光，还有像野狗磨牙一样的咯吱声。”",
+        sprite: "m4-board-art/room-vault-48.png",
+        sprite64: "m4-board-art/room-vault.png",
+        ax: 79, ay: 48, tx: 74, ty: 44,
+        secret: false,
+      },
+      {
+        id: "E2",
+        name: "触手管家酒窖",
+        wing: "隐藏密道 · 持[酒窖铜钥匙]现形",
+        rumor: "“酒桶后面传来醉醺醺的哼歌声，好像是古堡的老管家在偷藏私房货。”",
+        sprite: "m4-board-art/room-cellar-48.png",
+        sprite64: "m4-board-art/room-cellar.png",
+        ax: 85, ay: 68, tx: 80, ty: 72,
+        secret: true,
+      },
+    ];
+
+    const FOG_NODES = [
+      { id: "FINAL", name: "钟楼剧场", ax: 50, ay: 22, tx: 50, ty: 14 },
+      { id: "N1", name: "北翼·缝纫间", ax: 36, ay: 34, tx: 33, ty: 30 },
+      { id: "N2", name: "北翼·机房", ax: 64, ay: 34, tx: 66, ty: 29 },
+      { id: "W3", name: "中庭·镜廊", ax: 50, ay: 48, tx: 49, ty: 45 },
+      { id: "N3", name: "水下禁地?", ax: 50, ay: 90, tx: 50, ty: 88 },
+    ];
+
+    const COMBAT_CARDS = [
+      {
+        id: "cc-steal",
+        title: "顺手牵羊",
+        tag: "怪盗职业牌",
+        tagKind: "eld",
+        mana: 1,
+        art64: "m4-board-art/card-key-64x48.png",
+        art96: "m4-board-art/card-key-96x72.png",
+        flavor: "趁触手侍者鞠躬上菜的间隙，连带护盾和怀里零钱一并顺走。",
+        gain: "破除 4 点护盾并造成 3 伤，额外顺走 15 筹码",
+        risk: "下轮更易吸引该侍者仇恨",
+      },
+      {
+        id: "cc-rope",
+        title: "割断余绳",
+        tag: "公共战术牌",
+        mana: 2,
+        art64: "m4-board-art/card-chandelier-64x48.png",
+        art96: "m4-board-art/card-chandelier-96x72.png",
+        flavor: "将摇摇欲坠的水晶碎灯彻底劈落，火光覆盖全场侍者。",
+        gain: "对全体敌方造成 5 点群体伤害",
+        risk: "自身暴露，本轮护盾 -1",
+      },
+      {
+        id: "cc-hair",
+        title: "追问发蜡牌子",
+        tag: "冷面戏法",
+        tagKind: "gold",
+        mana: 1,
+        art64: "m4-board-art/card-claude-64x48.png",
+        art96: "m4-board-art/card-claude-96x72.png",
+        flavor: "在生死搏杀中诚恳追问触须保养秘诀，打乱敌方攻击节奏。",
+        gain: "第 ① 层打断侍者甲蓄力重击",
+        risk: "次轮敌方单体意图强制锁死自己",
+      },
+      {
+        id: "cc-abyss",
+        title: "禁忌·深渊暗影斩",
+        tag: "一次性禁术",
+        tagKind: "clash",
+        forbidden: true,
+        mana: 3,
+        art64: "m4-board-art/card-waiter-64x48.png",
+        art96: "m4-board-art/card-waiter-96x72.png",
+        flavor: "以理智与鲜血借来的漆黑一刀，打出后手牌化作黑灰永久消失。",
+        gain: "无视护盾造成 12 点爆发直伤",
+        risk: "打出永久销毁，且自身扣 2 血",
+      },
+    ];
+
+    const SPEC_META = {
+      A: {
+        sceneSpec: "整幅 320×180 px (16:9)，11 间房各 1 张 + 1 张庄园全览图",
+        landmarkSpec: "融于底图（另备 33 处像素热区坐标 + SVG 轮廓）",
+        roleSpec: "24×24 px 头像圆章（6 职业）+ 48×48 立绘用于结算",
+        cardSpec: "竖式带图卡（64×48 px 卡图，高 ~162px，横滑/双列）",
+        layers: "L0 像素底图 → L1 SVG 路径/热区 → L2 头像圆章 → L3 DOM 竖卡与穿透提示",
+        workload: "12 张 320×180 大图 + 6 头像 + ~30 张 64×48 卡图（美术量高，沉浸最强）",
+      },
+      B: {
+        sceneSpec: "4 套 32×32 px 无缝石砖/纹理底板（4 片区复用 11 间房）",
+        landmarkSpec: "独立 64×64 px 透明像素地标（33 枚兴趣点 + 11 枚房间节点）",
+        roleSpec: "32×32 或 48×48 px 全身像素小人（6 职业）+ 几何底座双编码",
+        cardSpec: "横式紧凑条卡（32×32 图标，高 54px，竖屏一屏不滚塞满 3–4 项）",
+        layers: "L0 重复石砖底板 → L1 SVG 拓扑线 → L2 64×64 地标与全身小人 → L3 紧凑横条与穿透提示",
+        workload: "4 底板 + 44 枚 64×64 地标 + 6 全身小人 + ~20 微缩图标（复用率最高）",
+      },
+      C: {
+        sceneSpec: "320×80 px 宽银幕氛围横幅（11 间房轻裁）+ 纯 DOM 战术石槽",
+        landmarkSpec: "32×32 / 48×48 px 小图标嵌槽头（无需大场景透视对齐）",
+        roleSpec: "24×24 px 职业面具小标 + 横向筹码身份条（6–8 人零重叠）",
+        cardSpec: "44px 动作芯片 + 焦点展开手账大档案卡（96×72 px 大插图）",
+        layers: "L0 顶条氛围画 → L1 战术石槽/迷你拓扑 → L2 筹码身份条 → L3 芯片与档案卡",
+        workload: "11 条 320×80 氛围带 + 6 面具标 + ~24 张 96×72 卡图（小屏拥挤最稳）",
+      },
+      D: {
+        sceneSpec: "整幅 320×180 px (16:9)，11 间房全景 + 1 张庄园建筑全览 = 12 张",
+        landmarkSpec: "64×64 px 独立地标融于底图并复用于探索横条 32×32 缩图 + 33 处热区",
+        roleSpec: "32×32 px 全身像素小人（6 职业）+ ◇▲■●★✚ 几何双编码 + 聚光靶标",
+        cardSpec: "探索用紧凑横条（32×32 缩图）；共斗用竖式带图卡（64×48）；全线先选再点确认钮防误触",
+        layers: "L0 320×180 场景底图 → L1 SVG 路径/密道/热区 → L2 32×32 全身小人 → L3 DOM 行动卡+固定确认栏+穿透提示",
+        workload: "12 张 320×180 底图 + 33/11 枚 64×64 地标 + 6 全身小人 + 6 头像 + ~30 张 64×48 共斗卡图",
+      },
+    };
+
+    const params = new URLSearchParams(location.search);
+    const state = {
+      variant: ["A", "B", "C", "D"].includes((params.get("variant") || "").toUpperCase())
+        ? params.get("variant").toUpperCase()
+        : "A",
+      view: ["hall", "crossroads", "combat"].includes(params.get("view")) ? params.get("view") : "hall",
+      layout: ["auto", "portrait", "landscape"].includes(params.get("layout")) ? params.get("layout") : "auto",
+      crowd: 4,
+      secretUnlocked: true,
+      rolePx: 32,
+      specOpen: false,
+      ap: 30,
+      mana: 3,
+      maxMana: 10,
+      chargeBuff: false,
+      stance: "attack",
+      blockingTang: false,
+      clues: { A: false, B: false, C: false },
+      selectedPoi: "podium",
+      selectedActionId: "a-hair",
+      selectedCombatCardId: "cc-hair",
+      pendingVote: "W1",
+      log: "开场：克劳德宣布午夜仅一位赢家，聚光灯专照公开筹码第一名。",
+      players: structuredClone(PLAYERS_ALL),
+    };
+
+    // DOM refs
+    const shell = document.getElementById("shell");
+    const boardHost = document.getElementById("board-host");
+    const actionPanel = document.getElementById("action-panel");
+    const selfStrip = document.getElementById("self-strip");
+    const specOverlay = document.getElementById("spec-overlay");
+    const cueBanner = document.getElementById("cue-banner");
+    const toolsDrawer = document.getElementById("tools-drawer");
+    const toolsToggle = document.getElementById("tools-toggle");
+    const specToggle = document.getElementById("spec-toggle");
+    const variantOut = document.getElementById("variant-out");
+    const sceneHeading = document.getElementById("scene-heading");
+
+    // Layout media queries (from #75)
+    const wideViewport = matchMedia("(orientation: landscape)");
+    const touchViewport = matchMedia("(pointer: coarse)");
+    const narrowViewport = matchMedia("(max-width: 520px)");
+    const desktopWideViewport = matchMedia("(min-width: 780px)");
+    let requestingOrientation = false;
+    let ownsFullscreen = false;
+    let ownsOrientationLock = false;
+    let cueTimer;
+    let audioCtx;
+
+    function activePlayers() {
+      return state.players.slice(0, state.crowd);
+    }
+    function me() {
+      return state.players[0];
+    }
+    function playersAtPoi(poiId) {
+      return activePlayers().filter(p => p.poi === poiId);
+    }
+    function isClash(poiId) {
+      return playersAtPoi(poiId).length >= 2;
+    }
+    function visibleCrossroads() {
+      return CROSSROADS.filter(r => !r.secret || state.secretUnlocked);
+    }
+
+    function syncUrl() {
+      try {
+        const url = new URL(location.href);
+        url.searchParams.set("variant", state.variant);
+        url.searchParams.set("view", state.view);
+        if (state.layout !== "auto") url.searchParams.set("layout", state.layout);
+        else url.searchParams.delete("layout");
+        history.replaceState(null, "", url);
+      } catch {
+        // file:// compatibility
+      }
+    }
+
+    function isHandheld() {
+      return touchViewport.matches || (narrowViewport.matches && !wideViewport.matches);
+    }
+
+    function renderLayout() {
+      const handheld = isHandheld();
+      const wide = wideViewport.matches;
+      const landscape = (state.layout === "landscape" && (!requestingOrientation || wide))
+        || (state.layout === "auto" && wide && (handheld || desktopWideViewport.matches));
+      const mobileLandscape = handheld && landscape;
+      shell.dataset.layout = landscape ? "landscape" : "portrait";
+      shell.dataset.presentation = mobileLandscape ? (wide ? "mobile-native" : "mobile-rotated") : "page";
+      document.documentElement.toggleAttribute("data-mobile-landscape", mobileLandscape);
+      document.querySelectorAll("[data-layout-choice]").forEach(btn => {
+        btn.setAttribute("aria-pressed", String(btn.dataset.layoutChoice === state.layout));
+      });
+      if (state.specOpen) requestAnimationFrame(renderSpecOverlay);
+    }
+
+    function releaseNativeLandscape() {
+      if (ownsOrientationLock && screen.orientation?.unlock) {
+        try { screen.orientation.unlock(); } catch {}
+      }
+      if (ownsFullscreen && document.fullscreenElement === document.documentElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      ownsOrientationLock = false;
+      ownsFullscreen = false;
+    }
+
+    async function requestNativeLandscape() {
+      if (requestingOrientation || typeof screen.orientation?.lock !== "function"
+        || (!document.fullscreenElement && !document.fullscreenEnabled)) return;
+      requestingOrientation = true;
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+          ownsFullscreen = true;
+        }
+        if (state.layout === "landscape" && !wideViewport.matches) {
+          await screen.orientation.lock("landscape");
+          ownsOrientationLock = true;
+        }
+      } catch {
+        // Fallback: rotated stage handles orientation lock denial cleanly
+      } finally {
+        requestingOrientation = false;
+        if (state.layout !== "landscape") releaseNativeLandscape();
+        renderLayout();
+      }
+    }
+
+    function playMalletCue() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = audioCtx || new AC();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const now = audioCtx.currentTime + 0.005;
+        const voices = [
+          { from: 420, to: 270, peak: 0.22, settle: 0.065, length: 0.18 },
+          { from: 765, to: 680, peak: 0.08, settle: 0.012, length: 0.085 },
+        ];
+        for (const v of voices) {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.frequency.setValueAtTime(v.from, now);
+          osc.frequency.exponentialRampToValueAtTime(v.to, now + v.length * 0.65);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(v.peak, now + 0.008);
+          gain.gain.exponentialRampToValueAtTime(v.settle, now + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + v.length);
+          osc.connect(gain).connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + v.length);
+        }
+      } catch {}
+    }
+
+    function triggerTableCue(customText) {
+      playMalletCue();
+      if (customText) cueBanner.textContent = customText;
+      cueBanner.hidden = false;
+      clearTimeout(cueTimer);
+      cueTimer = setTimeout(() => { cueBanner.hidden = true; }, 2800);
+    }
+
+    function renderHeader() {
+      const titles = {
+        hall: "假面宴会大厅",
+        crossroads: "大厅战后岔路",
+        combat: "宴会厅首战 · 触手侍者 ×2",
+      };
+      sceneHeading.textContent = titles[state.view];
+
+      const bellsEl = document.getElementById("bells");
+      const litCount = state.view === "crossroads" ? 1 : 0;
+      bellsEl.innerHTML = Array.from({ length: 6 }, (_, i) =>
+        `<span class="bell ${i < litCount ? "lit" : ""}"></span>`
+      ).join("");
+
+      const cluesEl = document.getElementById("clues-strip");
+      cluesEl.innerHTML = [
+        ["A", "真名", state.clues.A],
+        ["B", "编号", state.clues.B],
+        ["C", "仪式", state.clues.C],
+      ].map(([k, lbl, ok]) =>
+        `<span class="clue-pip ${ok ? "found" : ""}">${k}:${ok ? lbl + "✓" : "未查"}</span>`
+      ).join("");
+
+      document.querySelectorAll(".scene-tab").forEach(btn => {
+        btn.setAttribute("aria-pressed", String(btn.dataset.view === state.view));
+      });
+      specToggle.setAttribute("aria-pressed", String(state.specOpen));
+      specToggle.classList.toggle("active", state.specOpen);
+
+      const cur = VARIANTS.find(v => v.key === state.variant);
+      variantOut.textContent = cur.name;
+
+      const p = me();
+      selfStrip.innerHTML = `
+        <img class="px-img av" src="m4-board-art/avatar-${p.roleKey}-24.png" alt="怪盗头像">
+        <strong>${p.symbol} 我 · ${p.role}</strong>
+        <span class="stat-chip ap">${state.view === "combat" ? `蓝池 ${state.mana}/${state.maxMana}` : `行动点 ${state.ap}/30`}</span>
+        <span class="stat-chip chips">${p.chips} 筹码</span>
+        <span class="stat-chip">血 ${p.hp}/${p.maxHp}</span>
+        ${state.secretUnlocked ? `<span class="eld-tag">持[酒窖铜钥匙]</span>` : ""}
+        <span class="log-mini" title="${state.log}">${state.log}</span>
+      `;
+    }
+
+    function renderRoleSpriteSrc(roleKey) {
+      return `m4-board-art/role-${roleKey}-${state.rolePx}.png`;
+    }
+
+    /* ================= 棋盘区渲染（按变体 A/B/C 与视图分发） ================= */
+    function renderBoard() {
+      if (state.view === "combat") {
+        renderCombatArena();
+        return;
+      }
+      if (state.variant === "A" || state.variant === "D") renderBoardA(state.variant === "D");
+      else if (state.variant === "B") renderBoardB();
+      else renderBoardC();
+    }
+
+    function renderBoardA(useFullBodyFigures = false) {
+      if (state.view === "hall") {
+        const pinsHtml = POIS.map(poi => {
+          const here = playersAtPoi(poi.id);
+          const clash = here.length >= 2;
+          const active = state.selectedPoi === poi.id;
+          const badges = useFullBodyFigures
+            ? here.map(p => `
+                <span class="vd-fig ${p.isSelf ? "self" : ""}" style="--ring:${p.ring};--role-px:${state.rolePx}px">
+                  ${p.targeted ? `<span class="vd-target-pip">靶</span>` : ""}
+                  <img class="px-img" ${p.isSelf ? 'data-measure="role"' : ""} src="${renderRoleSpriteSrc(p.roleKey)}" alt="${p.role}">
+                  <span class="vd-fig-tag" style="--ring:${p.ring}">${p.symbol}${p.name}</span>
+                </span>
+              `).join("")
+            : here.map(p => `
+                <span class="va-med-wrap ${p.isSelf ? "self" : ""}">
+                  <span class="va-medallion ${p.isSelf ? "self" : ""}" style="--ring:${p.ring}">
+                    <img class="px-img" src="m4-board-art/avatar-${p.roleKey}-24.png" alt="${p.name}">
+                  </span>
+                  ${p.isSelf ? `<span class="va-self-crown">◇ 我</span>` : ""}
+                  <span class="va-med-name" style="--ring:${p.ring}">${p.symbol}${p.name}</span>
+                </span>
+              `).join("");
+          const yShift = useFullBodyFigures && poi.id === "cart" ? 54 : poi.ay;
+          return `
+            <button type="button" class="va-pin ${clash ? "clash" : ""}" style="--x:${poi.ax}%;--y:${yShift}%"
+              data-select-poi="${poi.id}" aria-pressed="${active}">
+              <strong>${poi.name}</strong>
+              <small>${clash ? "⚠ 同点撞车 (" + here.length + "人)" : (here.length ? here.length + "人在场" : "点击站位")}</small>
+            </button>
+            ${here.length ? `<div class="${useFullBodyFigures ? "vd-figures" : "va-badges"}" style="--x:${poi.ax}%;--y:${yShift}%">${badges}</div>` : ""}
+          `;
+        }).join("");
+
+        boardHost.innerHTML = `
+          <div class="va-stage-outer">
+            <div class="va-canvas">
+              <img class="px-img va-bg" data-measure="scene" src="m4-board-art/hall-scene-320x180.png" alt="假面宴会大厅 320×180 像素场景">
+              <svg class="va-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <circle cx="20" cy="63" r="11" fill="none" stroke="${state.selectedPoi === "podium" ? "#f0c46c" : "#68d6a666"}" stroke-width="0.6" stroke-dasharray="2 1.5"/>
+                <circle cx="51" cy="42" r="11" fill="none" stroke="${state.selectedPoi === "chandelier" ? "#f0c46c" : "#f0c46c55"}" stroke-width="0.6" stroke-dasharray="2 1.5"/>
+                <circle cx="79" cy="60" r="11" fill="none" stroke="${state.selectedPoi === "cart" ? "#f0c46c" : "#e5797355"}" stroke-width="0.6" stroke-dasharray="2 1.5"/>
+              </svg>
+              ${pinsHtml}
+            </div>
+          </div>
+        `;
+      } else {
+        const openRooms = visibleCrossroads();
+        const myVote = me().vote;
+        const lines = [
+          `<path d="M50 67 L18 55" stroke="#0d121a" stroke-width="2.6" fill="none"/>`,
+          `<path d="M50 67 L18 55" stroke="${myVote === "W1" ? "#f0c46c" : "#c7ba96"}" stroke-width="1.2" fill="none"/>`,
+          `<path d="M50 67 L79 48" stroke="#0d121a" stroke-width="2.6" fill="none"/>`,
+          `<path d="M50 67 L79 48" stroke="${myVote === "E1" ? "#f0c46c" : "#c7ba96"}" stroke-width="1.2" fill="none"/>`,
+          `<path d="M18 55 L50 48 L79 48 M36 34 L50 22 L64 34 M50 48 L36 34 M50 48 L64 34" stroke="#6d7c9460" stroke-width="0.7" stroke-dasharray="1.8 1.8" fill="none"/>`,
+        ];
+        if (state.secretUnlocked) {
+          lines.push(
+            `<path d="M50 67 Q72 78 85 68" stroke="#0d121a" stroke-width="2.8" fill="none"/>`,
+            `<path d="M50 67 Q72 78 85 68" stroke="#68d6a6" stroke-width="1.3" stroke-dasharray="2.6 1.8" fill="none"/>`
+          );
+        }
+
+        const fogHtml = FOG_NODES.map(n =>
+          `<span class="va-pin ghost" style="--x:${n.ax}%;--y:${n.ay}%"><small>${n.name}</small></span>`
+        ).join("");
+
+        const openHtml = openRooms.map(r => {
+          const voters = activePlayers().filter(p => p.vote === r.id);
+          const pressed = myVote === r.id;
+          return `
+            <button type="button" class="va-pin ${r.secret ? "secret" : ""}" style="--x:${r.ax}%;--y:${r.ay}%"
+              data-vote-room="${r.id}" aria-pressed="${pressed}">
+              <strong>${r.secret ? "密道·" : ""}${r.name}</strong>
+              <small>${voters.length} 票 ${voters.map(v => v.symbol).join("")}</small>
+            </button>
+          `;
+        }).join("");
+
+        boardHost.innerHTML = `
+          <div class="va-stage-outer">
+            <div class="va-canvas">
+              <img class="px-img va-bg" data-measure="scene" src="m4-board-art/manor-crossroads-320x180.png" alt="维斯珀假面庄园 320×180 全览图">
+              <svg class="va-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines.join("")}</svg>
+              ${fogHtml}
+              <span class="va-pin" style="--x:50%;--y:67%;border-color:#f0c46c;pointer-events:none">
+                <strong>宴会大厅（全队）</strong><small>◇ 我在此出发</small>
+              </span>
+              ${openHtml}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function renderBoardB() {
+      if (state.view === "hall") {
+        const tiles = POIS.map(poi => {
+          const here = playersAtPoi(poi.id);
+          const clash = here.length >= 2;
+          const active = state.selectedPoi === poi.id;
+          const figs = here.map(p => `
+            <span class="vb-figure ${p.isSelf ? "self" : ""}" style="--role-px:${state.rolePx}px">
+              <img class="px-img" ${p.isSelf ? 'data-measure="role"' : ""} src="${renderRoleSpriteSrc(p.roleKey)}" alt="${p.role}">
+              <span class="vb-fig-tag" style="--ring:${p.ring}">${p.symbol}${p.name}</span>
+            </span>
+          `).join("");
+
+          return `
+            <button type="button" class="vb-poi-tile ${clash ? "clash" : ""}" data-select-poi="${poi.id}" aria-pressed="${active}">
+              <span class="vb-pedestal">
+                <img class="px-img" data-measure="landmark" src="${poi.sprite}" alt="${poi.name} 64×64 地标贴片">
+              </span>
+              <span class="vb-poi-title">${poi.name}</span>
+              ${clash ? `<span class="clash-tag">撞点 ${here.length}人</span>` : `<span style="font-size:10px;color:var(--muted)">${poi.short}</span>`}
+              <div class="vb-roster">${figs || `<span style="font-size:10px;color:#6e7b8f;align-self:center">空位 · 点此站位</span>`}</div>
+            </button>
+          `;
+        }).join("");
+
+        boardHost.innerHTML = `
+          <div class="vb-board">
+            <div class="vb-hall-grid">${tiles}</div>
+          </div>
+        `;
+      } else {
+        const openRooms = visibleCrossroads();
+        const myVote = me().vote;
+        const svgPaths = [
+          `<polyline points="50,74 50,64 22,64 22,54" fill="none" stroke="${myVote === "W1" ? "#f0c46c" : "#899ab2"}" stroke-width="1.3"/>`,
+          `<polyline points="50,74 50,60 74,60 74,44" fill="none" stroke="${myVote === "E1" ? "#f0c46c" : "#899ab2"}" stroke-width="1.3"/>`,
+          `<polyline points="22,54 22,45 49,45 74,44" fill="none" stroke="#4c5b7088" stroke-width="0.8" stroke-dasharray="2 2"/>`,
+          `<polyline points="33,30 50,14 66,29 M49,45 33,30 M49,45 66,29" fill="none" stroke="#4c5b7088" stroke-width="0.8" stroke-dasharray="2 2"/>`,
+        ];
+        if (state.secretUnlocked) {
+          svgPaths.push(
+            `<polyline points="50,74 66,74 66,72 80,72" fill="none" stroke="#68d6a6" stroke-width="1.5" stroke-dasharray="3 2"/>`
+          );
+        }
+
+        const fogNodes = FOG_NODES.map(n =>
+          `<span class="vb-node fog" style="--x:${n.tx}%;--y:${n.ty}%">${n.name}</span>`
+        ).join("");
+
+        const openNodes = openRooms.map(r => {
+          const voters = activePlayers().filter(p => p.vote === r.id);
+          return `
+            <button type="button" class="vb-node open ${r.secret ? "secret" : ""}" style="--x:${r.tx}%;--y:${r.ty}%"
+              data-vote-room="${r.id}" aria-pressed="${myVote === r.id}">
+              <img class="px-img" data-measure="landmark" src="${r.sprite}" alt="${r.name}">
+              <strong>${r.secret ? "密道·" : ""}${r.name}</strong>
+              <span class="vb-votes">${voters.map(v => `<span class="vb-vdot" style="--ring:${v.ring}">${v.symbol}${v.name}</span>`).join("")}</span>
+            </button>
+          `;
+        }).join("");
+
+        boardHost.innerHTML = `
+          <div class="vb-board" style="padding:0">
+            <div class="vb-topo">
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${svgPaths.join("")}</svg>
+              ${fogNodes}
+              <div class="vb-node current" style="--x:50%;--y:74%">
+                <strong>宴会大厅 (当前)</strong>
+                <span style="font-size:10px;color:var(--gold)">◇ 我与全队在此投票</span>
+              </div>
+              ${openNodes}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function renderBoardC() {
+      if (state.view === "hall") {
+        const slots = POIS.map(poi => {
+          const here = playersAtPoi(poi.id);
+          const clash = here.length >= 2;
+          const active = state.selectedPoi === poi.id;
+          const rows = here.map(p => `
+            <span class="vc-person-row ${p.isSelf ? "self" : ""}">
+              <img class="px-img" ${p.isSelf ? 'data-measure="role"' : ""} src="m4-board-art/avatar-${p.roleKey}-24.png" alt="${p.role}">
+              <span>${p.symbol} ${p.name}·${p.role}</span>
+              ${p.targeted ? `<span class="vc-target-dot">聚光靶</span>` : ""}
+              <span class="score">${p.chips}筹</span>
+            </span>
+          `).join("");
+          return `
+            <button type="button" class="vc-slot ${clash ? "clash" : ""}" data-select-poi="${poi.id}" aria-pressed="${active}">
+              <div class="vc-slot-head">
+                <span class="vc-slot-icon"><img class="px-img" data-measure="landmark" src="${poi.sprite}" alt="${poi.name}"></span>
+                <div>
+                  <strong>${poi.name}</strong>
+                  <small>${clash ? "⚠ 同点 " + here.length + "人 · 解锁阴招" : poi.short}</small>
+                </div>
+              </div>
+              <div class="vc-chips-list">${rows || `<span style="font-size:11px;color:#748296">无人站位 · 点击迁入</span>`}</div>
+            </button>
+          `;
+        }).join("");
+
+        boardHost.innerHTML = `
+          <div class="vc-theater">
+            <div class="vc-banner">
+              <img class="px-img" data-measure="scene" src="m4-board-art/hall-banner-320x80.png" alt="假面宴会大厅 320×80 氛围窗">
+              <div class="vc-banner-caption">
+                <strong style="white-space:nowrap">假面宴会大厅 · 第1拍</strong>
+                <span>橡木门被触须反锁，触手侍者正逼近</span>
+              </div>
+            </div>
+            <div class="vc-tactical-grid">${slots}</div>
+          </div>
+        `;
+      } else {
+        const openRooms = visibleCrossroads();
+        const myVote = me().vote;
+        const wall = openRooms.map(r => {
+          const voters = activePlayers().filter(p => p.vote === r.id);
+          return `
+            <button type="button" class="vc-rumor-card ${r.secret ? "secret" : ""}" data-vote-room="${r.id}" aria-pressed="${myVote === r.id}">
+              <img class="px-img" data-measure="landmark" src="${r.sprite}" alt="${r.name}">
+              <div>
+                <div style="display:flex;justify-content:space-between;gap:6px;align-items:center">
+                  <strong style="font:700 13.5px/1.2 var(--serif);color:${r.secret ? "var(--eld)" : "var(--gold)"}">${r.name}</strong>
+                  <span style="font-size:10.5px;color:var(--muted)">${r.wing}</span>
+                </div>
+                <p class="vc-rumor-quote">${r.rumor}</p>
+                <div class="vc-chips-list" style="grid-template-columns:repeat(auto-fit,minmax(108px,1fr))">
+                  ${voters.map(v => `
+                    <span class="vc-person-row ${v.isSelf ? "self" : ""}">
+                      <img class="px-img" src="m4-board-art/avatar-${v.roleKey}-24.png" alt="${v.name}">
+                      <span>${v.symbol} ${v.name}</span>
+                      <span class="score">已投</span>
+                    </span>
+                  `).join("") || `<span style="font-size:11px;color:#7b889c">尚无人投票 · 点此抢先表态</span>`}
+                </div>
+              </div>
+            </button>
+          `;
+        }).join("");
+
+        boardHost.innerHTML = `
+          <div class="vc-theater">
+            <div class="vc-banner" style="height:64px">
+              <img class="px-img" data-measure="scene" src="m4-board-art/manor-banner-320x64.png" alt="维斯珀庄园 320×64 天际线">
+              <div class="vc-banner-caption">
+                <strong>大厅战后岔路 · 公开多数决投票</strong>
+                <span>相邻常规房公开地名与传闻；平票由筹码最低者破平</span>
+              </div>
+            </div>
+            <div class="vc-mini-topo" aria-label="迷你庄园拓扑路线条">
+              <span class="vc-mini-node here">宴会大厅</span>
+              <span>→</span>
+              <span class="vc-mini-node open">W1 温室</span>
+              <span class="vc-mini-node open">E1 金库</span>
+              ${state.secretUnlocked ? `<span class="vc-mini-node sec">┄ E2 酒窖密道</span>` : ""}
+              <span>→</span>
+              <span class="vc-mini-node">中庭/北翼 (未揭)</span>
+              <span>→</span>
+              <span class="vc-mini-node">FINAL 剧场 (12:00)</span>
+            </div>
+            <div class="vc-rumor-wall">${wall}</div>
+          </div>
+        `;
+      }
+    }
+
+    function renderCombatArena() {
+      const players = activePlayers();
+      const enemyHtml = `
+        <div class="enemy-row">
+          <div class="enemy-box">
+            <img class="px-img" data-measure="card" src="m4-board-art/card-waiter-64x48.png" alt="发狂的触手侍者甲">
+            <div>
+              <strong style="font-size:12.5px">触手侍者·甲</strong>
+              <div class="hp-bar"><div class="hp-fill" style="width:72%"></div></div>
+              <div class="intent-line">意图：蓄力重击 8伤 → ▲谢棠（预计致命！）</div>
+            </div>
+          </div>
+          <div class="enemy-box">
+            <img class="px-img" src="m4-board-art/card-waiter-64x48.png" alt="发狂的触手侍者乙">
+            <div>
+              <strong style="font-size:12.5px">触手侍者·乙</strong>
+              <div class="hp-bar"><div class="hp-fill" style="width:100%"></div></div>
+              <div class="intent-line" style="border-color:var(--gold);color:#f4dfa9;background:#2a2216">意图：全场泼洒毒酒 −2 血（全员）</div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const partyHtml = `
+        <div class="party-strip">
+          ${players.map(p => `
+            <div class="ally-chip ${p.isSelf ? "self" : ""} ${p.targeted ? "targeted" : ""}">
+              <img class="px-img" ${p.isSelf ? 'data-measure="role"' : ""} src="${(state.variant === "B" || state.variant === "D") ? renderRoleSpriteSrc(p.roleKey) : `m4-board-art/avatar-${p.roleKey}-24.png`}" alt="${p.role}">
+              <div style="min-width:0">
+                <div style="font-weight:700;color:${p.isSelf ? "var(--gold)" : "var(--ink)"}">${p.symbol}${p.name}</div>
+                <div style="font-size:10px;color:var(--muted)">血${p.hp}/${p.maxHp}${p.shield ? ` 盾${p.shield}` : ""} · ${p.chips}筹</div>
+              </div>
+              ${p.targeted ? `<button type="button" class="block-btn" id="block-tang" aria-pressed="${state.blockingTang}">${state.blockingTang ? "已挡刀✓" : "替他挡刀"}</button>` : ""}
+            </div>
+          `).join("")}
+        </div>
+      `;
+
+      boardHost.innerHTML = `
+        <div class="combat-arena">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px">
+            <span class="gold-tag">第 2 段：并发出招（1 主姿势 + 耗蓝牌）</span>
+            <span class="eld-tag">${state.chargeBuff ? "蓄力增伤已就绪" : "四层确定性结算"}</span>
+          </div>
+          ${enemyHtml}
+          ${partyHtml}
+        </div>
+      `;
+    }
+
+    /* ================= 右侧/下方行动面板渲染（按变体 A/B/C 呈现不同卡面层级） ================= */
+    function renderActionPanel() {
+      if (state.view === "crossroads") {
+        const openRooms = visibleCrossroads();
+        const myVote = me().vote;
+        const focusId = state.variant === "D" ? (openRooms.some(r => r.id === state.pendingVote) ? state.pendingVote : myVote) : myVote;
+        const selected = openRooms.find(r => r.id === focusId) || openRooms[0];
+        const voters = activePlayers().filter(p => p.vote === selected.id);
+        const isD = state.variant === "D";
+        const alreadyVoted = myVote === selected.id;
+        actionPanel.innerHTML = `
+          <div class="panel-head">
+            <h2>公开投票 · 下一间房</h2>
+            <span class="sub">${isD ? "先选房间预览，再点下方确认投票" : "多数决 · 平票最低筹码破平"}</span>
+          </div>
+          <div style="display:grid;gap:6px">
+            ${openRooms.map(r => {
+              const vs = activePlayers().filter(p => p.vote === r.id);
+              const isFocus = r.id === focusId;
+              const isMyCur = r.id === myVote;
+              return `
+                <button type="button" class="vb-strip-card ${isFocus ? "selected" : ""}"
+                  style="--stripe:${r.secret ? "var(--eld)" : "var(--gold)"}" ${isD ? `data-preview-room="${r.id}"` : `data-vote-room="${r.id}"`}>
+                  <span class="vb-strip-thumb"><img class="px-img" src="${r.sprite}" alt="${r.name}"></span>
+                  <span class="vb-strip-body">
+                    <span class="vb-strip-title"><span>${r.name}</span>${r.secret ? `<span class="eld-tag">密道</span>` : ""}${isD && isMyCur ? `<span class="gold-tag">已投</span>` : ""}</span>
+                    <span class="vb-strip-meta" style="color:var(--muted)">${r.rumor}</span>
+                  </span>
+                  <span class="vb-stamp ${r.secret ? "ap" : ""}">${vs.length} 票</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+          ${isD ? `
+            <div class="confirm-dock">
+              <div class="confirm-preview">
+                <span>已选：<strong>${selected.name}</strong>（${voters.length} 票）</span>
+                <span>锁票前可随时改投</span>
+              </div>
+              <button type="button" class="confirm-cta" data-confirm-vote="${selected.id}" ${alreadyVoted ? "disabled" : ""}>
+                ${alreadyVoted ? `已投票给「${selected.name}」` : `确认投票前往「${selected.name}」`}
+              </button>
+            </div>
+          ` : `
+            <div class="vc-box" style="margin-top:auto">
+              <strong style="color:var(--gold)">当前意向：${selected.name}</strong>
+              <p style="font-size:11.5px;color:var(--muted);margin-top:2px">
+                已投玩家：${voters.map(v => `${v.symbol}${v.name}(${v.chips}筹)`).join("、") || "暂无"}。
+                ${state.secretUnlocked ? "已由你亮出[酒窖铜钥匙]，密道对全队开放。" : "可在右上「检视工具」或餐车拿钥匙查看密道现形。"}
+              </p>
+            </div>
+          `}
+        `;
+        return;
+      }
+
+      if (state.view === "hall") {
+        const poi = POIS.find(p => p.id === state.selectedPoi);
+        const clash = isClash(poi.id);
+        const items = poi.actions.filter(a => !a.requiresClash || clash);
+        if (!items.some(i => i.id === state.selectedActionId)) {
+          state.selectedActionId = items[0].id;
+        }
+        renderCardsForVariant({
+          heading: `${poi.name} · 可选行动 (${items.length})`,
+          sub: clash ? "同点撞车：已解锁队内阴招" : "单点限高 3–4 项 · 5 的倍数 AP",
+          items,
+          isCombat: false,
+        });
+        return;
+      }
+
+      // Combat view: Main stance + 4 action cards
+      const stanceBar = `
+        <div class="stance-row" role="group" aria-label="主姿势四选一（0 蓝）">
+          ${[
+            ["attack", "0蓝 普攻"],
+            ["defend", "0蓝 防御"],
+            ["charge", "0蓝 蓄力+2"],
+            ["skill", "0蓝 怪盗技"],
+          ].map(([k, lbl]) => `
+            <button type="button" class="stance-btn" data-stance="${k}" aria-pressed="${state.stance === k}">${lbl}</button>
+          `).join("")}
+        </div>
+      `;
+
+      renderCardsForVariant({
+        heading: `我的手牌 · 蓝池 ${state.mana}/${state.maxMana}`,
+        sub: state.blockingTang ? "已勾替谢棠挡刀（0蓝）" : "单轮 1 主姿势 + 任意耗蓝牌",
+        items: COMBAT_CARDS,
+        isCombat: true,
+        prefixHtml: stanceBar,
+      });
+    }
+
+    function renderCardsForVariant({ heading, sub, items, isCombat, prefixHtml = "" }) {
+      const selectedId = isCombat ? state.selectedCombatCardId : state.selectedActionId;
+      const badgeTag = (item) => {
+        if (!item.tag) return "";
+        if (item.tagKind === "eld") return `<span class="eld-tag">${item.tag}</span>`;
+        if (item.tagKind === "clash") return `<span class="clash-tag">${item.tag}</span>`;
+        if (item.tagKind === "gold") return `<span class="gold-tag">${item.tag}</span>`;
+        return `<span style="font-size:10.5px;color:var(--muted)">${item.tag}</span>`;
+      };
+
+      if (state.variant === "D") {
+        const focus = items.find(i => i.id === selectedId) || items[0];
+        const canAfford = !focus.locked && (isCombat ? state.mana >= focus.mana : state.ap >= focus.ap);
+        const remain = isCombat ? (state.mana - focus.mana) : (state.ap - focus.ap);
+        const ctaLabel = focus.locked
+          ? `不可执行：${focus.tag}`
+          : (!canAfford
+            ? (isCombat ? `蓝池不足（需 ${focus.mana} 蓝，当前 ${state.mana}）` : `行动点不足（需 ${focus.ap} 点，余 ${state.ap}）`)
+            : (isCombat
+              ? `确认打出「${focus.title}」(${focus.mana}蓝→余${remain})`
+              : `确认执行「${focus.title}」(${focus.ap}点→余${remain})`));
+
+        const listHtml = isCombat
+          ? `<div class="va-card-rail">${items.map(item => `
+              <button type="button" class="va-card ${item.id === focus.id ? "selected" : ""} ${item.forbidden ? "forbidden" : ""} ${item.locked ? "locked" : ""}"
+                data-preview-card="${item.id}" aria-pressed="${item.id === focus.id}" ${item.locked ? "disabled" : ""}>
+                <div class="va-card-top">
+                  <strong>${item.title}</strong>
+                  <span class="cost-badge">${item.mana}蓝</span>
+                </div>
+                <div>${badgeTag(item)}</div>
+                <div class="va-card-art">
+                  <img class="px-img ${item.spriteFit ? "sprite-fit" : ""}" data-measure="card" src="${item.art64}" alt="${item.title} 64×48 卡图">
+                </div>
+                <div class="va-gain">＋ ${item.gain}</div>
+                <div class="va-cost-text">⚠ ${item.risk}</div>
+              </button>
+            `).join("")}</div>`
+          : `<div class="vb-action-list">${items.map(item => {
+              const stripe = item.tagKind === "clash" ? "var(--danger)" : (item.tagKind === "eld" ? "var(--eld)" : "var(--gold)");
+              return `
+                <button type="button" class="vb-strip-card ${item.id === focus.id ? "selected" : ""} ${item.locked ? "locked" : ""}"
+                  style="--stripe:${stripe}" data-preview-card="${item.id}" aria-pressed="${item.id === focus.id}" ${item.locked ? "disabled" : ""}>
+                  <span class="vb-strip-thumb">
+                    <img class="px-img" data-measure="card" src="${item.thumb || item.art64}" alt="${item.title}">
+                  </span>
+                  <span class="vb-strip-body">
+                    <span class="vb-strip-title"><span>${item.title}</span>${badgeTag(item)}</span>
+                    <span class="vb-strip-meta">
+                      <span>＋${item.gain}</span>
+                      <span class="neg">⚠ ${item.risk}</span>
+                    </span>
+                  </span>
+                  <span class="vb-stamp ap">${item.ap}点</span>
+                </button>
+              `;
+            }).join("")}</div>`;
+
+        actionPanel.innerHTML = `
+          <div class="panel-head"><h2>${heading}</h2><span class="sub">先点击选中，再点底部确认防误触</span></div>
+          ${prefixHtml}
+          ${listHtml}
+          <div class="confirm-dock">
+            <div class="confirm-preview">
+              <span>已选中：<strong>${focus.title}</strong></span>
+              <span>${isCombat ? `耗 ${focus.mana} 蓝` : `耗 ${focus.ap} 行动点`}</span>
+            </div>
+            <button type="button" class="confirm-cta" data-exec-card="${focus.id}" ${!canAfford ? "disabled" : ""}>${ctaLabel}</button>
+          </div>
+        `;
+      } else if (state.variant === "A") {
+        const cards = items.map(item => `
+          <button type="button" class="va-card ${item.id === selectedId ? "selected" : ""} ${item.forbidden ? "forbidden" : ""} ${item.locked ? "locked" : ""}"
+            data-exec-card="${item.id}" ${item.locked ? "disabled" : ""}>
+            <div class="va-card-top">
+              <strong>${item.title}</strong>
+              <span class="cost-badge ${isCombat ? "" : "ap"}">${isCombat ? item.mana + "蓝" : item.ap + "点"}</span>
+            </div>
+            <div>${badgeTag(item)}</div>
+            <div class="va-card-art">
+              <img class="px-img ${item.spriteFit ? "sprite-fit" : ""}" data-measure="card" src="${item.art64}" alt="${item.title} 64×48 卡图">
+            </div>
+            <div class="va-gain">＋ ${item.gain}</div>
+            <div class="va-cost-text">⚠ ${item.risk}</div>
+          </button>
+        `).join("");
+
+        actionPanel.innerHTML = `
+          <div class="panel-head"><h2>${heading}</h2><span class="sub">${sub}</span></div>
+          ${prefixHtml}
+          <div class="va-card-rail">${cards}</div>
+        `;
+      } else if (state.variant === "B") {
+        const cards = items.map(item => {
+          const stripe = item.tagKind === "clash" ? "var(--danger)" : (item.tagKind === "eld" ? "var(--eld)" : "var(--gold)");
+          return `
+            <button type="button" class="vb-strip-card ${item.id === selectedId ? "selected" : ""} ${item.locked ? "locked" : ""}"
+              style="--stripe:${stripe}" data-exec-card="${item.id}" ${item.locked ? "disabled" : ""}>
+              <span class="vb-strip-thumb">
+                <img class="px-img" data-measure="card" src="${item.thumb || item.art64}" alt="${item.title}">
+              </span>
+              <span class="vb-strip-body">
+                <span class="vb-strip-title"><span>${item.title}</span>${badgeTag(item)}</span>
+                <span class="vb-strip-meta">
+                  <span>＋${item.gain}</span>
+                  <span class="neg">⚠ ${item.risk}</span>
+                </span>
+              </span>
+              <span class="vb-stamp ${isCombat ? "" : "ap"}">${isCombat ? item.mana + "蓝" : item.ap + "点"}</span>
+            </button>
+          `;
+        }).join("");
+
+        actionPanel.innerHTML = `
+          <div class="panel-head"><h2>${heading}</h2><span class="sub">${sub}</span></div>
+          ${prefixHtml}
+          <div class="vb-action-list">${cards}</div>
+        `;
+      } else {
+        const focus = items.find(i => i.id === selectedId) || items[0];
+        const chips = items.map(item => `
+          <button type="button" class="vc-chip ${item.locked ? "locked" : ""}"
+            data-preview-card="${item.id}" aria-pressed="${item.id === focus.id}" ${item.locked ? "disabled" : ""}>
+            <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700">${item.title}</span>
+            <span class="cost-badge ${isCombat ? "" : "ap"}">${isCombat ? item.mana + "蓝" : item.ap + "点"}</span>
+          </button>
+        `).join("");
+
+        actionPanel.innerHTML = `
+          <div class="panel-head"><h2>${heading}</h2><span class="sub">${sub}</span></div>
+          ${prefixHtml}
+          <div class="vc-chip-grid">${chips}</div>
+          <div class="vc-dossier">
+            <div class="vc-dossier-top">
+              <div class="vc-dossier-art">
+                <img class="px-img ${focus.spriteFit ? "sprite-fit" : ""}" data-measure="card" src="${focus.art96}" alt="${focus.title} 96×72 档案插图">
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
+                  <h3>${focus.title}</h3>
+                  ${badgeTag(focus)}
+                </div>
+                <p class="vc-dossier-flavor">${focus.flavor}</p>
+              </div>
+            </div>
+            <div class="vc-dossier-cols">
+              <div class="vc-box gain"><strong>收益</strong><br>${focus.gain}</div>
+              <div class="vc-box risk"><strong>代价 / 风险</strong><br>${focus.risk}</div>
+            </div>
+            <button type="button" class="vc-exec-btn" data-exec-card="${focus.id}" ${focus.locked ? "disabled" : ""}>
+              ${isCombat ? `打出「${focus.title}」（耗 ${focus.mana} 蓝）` : `执行「${focus.title}」（耗 ${focus.ap} 行动点）`}
+            </button>
+          </div>
+        `;
+      }
+    }
+
+    function measurePixelImages() {
+      const imgs = [...document.querySelectorAll("img[data-measure]")];
+      return imgs.slice(0, 3).map(img => {
+        const nw = img.naturalWidth || 0;
+        const nh = img.naturalHeight || 0;
+        const cw = Math.round(img.clientWidth);
+        const ch = Math.round(img.clientHeight);
+        const ratio = nw ? (cw / nw) : 0;
+        const isInt = Math.abs(ratio - Math.round(ratio)) < 0.08;
+        const kindMap = { scene: "底图", landmark: "地标", role: "角色", card: "卡图" };
+        return `${kindMap[img.dataset.measure]}: <code>${nw}×${nh}</code> → <code>${cw}×${ch}px</code> (${ratio.toFixed(2)}×${isInt ? " 整倍" : " 非整倍"})`;
+      });
+    }
+
+    function renderSpecOverlay() {
+      specOverlay.hidden = !state.specOpen;
+      if (!state.specOpen) return;
+      const meta = SPEC_META[state.variant];
+      const liveMeasures = measurePixelImages();
+      specOverlay.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong style="color:var(--eld)">实时像素标尺与交付规格 · 方案 ${state.variant}（视口 ${window.innerWidth}×${window.innerHeight} · ${shell.dataset.layout}/${shell.dataset.presentation}）</strong>
+        </div>
+        <div class="spec-grid">
+          <div class="spec-kv"><strong>场景底图：</strong>${meta.sceneSpec}</div>
+          <div class="spec-kv"><strong>地标资产：</strong>${meta.landmarkSpec}</div>
+          <div class="spec-kv"><strong>角色识别：</strong>${meta.roleSpec}</div>
+          <div class="spec-kv"><strong>行动卡面：</strong>${meta.cardSpec}</div>
+          <div class="spec-kv"><strong>渲染分层：</strong>${meta.layers}</div>
+          <div class="spec-kv"><strong>首版工作量：</strong>${meta.workload}</div>
+        </div>
+        <div class="spec-kv"><strong>当前实测像素缩放：</strong>${liveMeasures.join(" ｜ ") || "加载中…"}</div>
+      `;
+    }
+
+    function executeCard(id) {
+      if (state.view === "hall") {
+        const poi = POIS.find(p => p.id === state.selectedPoi);
+        const act = poi.actions.find(a => a.id === id);
+        if (!act || act.locked) return;
+        state.selectedActionId = id;
+        if (state.ap < act.ap) {
+          triggerTableCue(`行动点不足（余 ${state.ap} 点），本拍可选择收手预投下一间房。`);
+          return;
+        }
+        state.ap = Math.max(0, state.ap - act.ap);
+        if (act.effect === "clueA") {
+          state.clues.A = true;
+          state.log = "查明花名册涂改痕迹，点亮全队「真相 A：瓦尔」（首次署名：我）！";
+          triggerTableCue("[全队真相点亮] 我查出线索 A：克劳德真名疑似「瓦尔」！", true);
+        } else if (act.effect === "key") {
+          state.secretUnlocked = true;
+          state.log = "从餐车暗格顺出[酒窖铜钥匙]，已解锁岔路隐藏密道 E2！";
+          triggerTableCue("获得[酒窖铜钥匙]！切换「岔路揭图」可见幽绿虚线密道已现形。");
+        } else if (act.effect === "invite") {
+          me().chips += 20;
+          state.log = "顺走[金丝邀请函]（+20筹），首战侍者将优先集火你。";
+        } else if (act.effect === "hair") {
+          state.log = "你礼貌询问克劳德发型：大厅死寂三秒，侍者首轮少一次蓄力！";
+          triggerTableCue("[冷面荒诞] 你询问了克劳德的发型——侍者蓄力中断，但已盯死你！");
+        } else if (act.effect === "clash") {
+          me().chips += 15;
+          state.log = "你掀桌布盖住同点队友（+15筹），本拍收口将切入 1–2 回合单挑！";
+          triggerTableCue("[撞点阴招] 桌布盖头得手！本拍收口切入地图单挑。");
+        } else {
+          state.log = `已执行「${act.title}」（耗 ${act.ap} 行动点，剩余 ${state.ap} 点）。`;
+        }
+      } else if (state.view === "combat") {
+        const card = COMBAT_CARDS.find(c => c.id === id);
+        if (!card) return;
+        state.selectedCombatCardId = id;
+        if (state.mana < card.mana) {
+          triggerTableCue(`个人蓝池不足（余 ${state.mana} 蓝），可先选 0 蓝「蓄力 +2」或防御！`);
+          return;
+        }
+        state.mana -= card.mana;
+        if (card.id === "cc-steal") me().chips += 15;
+        if (card.id === "cc-abyss") me().hp = Math.max(1, me().hp - 2);
+        state.chargeBuff = false;
+        state.log = `已锁出「${card.title}」（耗 ${card.mana} 蓝，余 ${state.mana} 蓝）。`;
+        triggerTableCue(`[出招锁定] 打出「${card.title}」——提示期间仍可继续调整姿态或补牌！`);
+      }
+      renderAll();
+    }
+
+    function renderAll() {
+      syncUrl();
+      renderHeader();
+      renderBoard();
+      renderActionPanel();
+      renderLayout();
+      if (state.specOpen) requestAnimationFrame(renderSpecOverlay);
+    }
+
+    function cycleVariant(dir) {
+      const idx = VARIANTS.findIndex(v => v.key === state.variant);
+      state.variant = VARIANTS[(idx + dir + VARIANTS.length) % VARIANTS.length].key;
+      renderAll();
+    }
+
+    // Delegated click handler
+    shell.addEventListener("click", (e) => {
+      const poiBtn = e.target.closest("[data-select-poi]");
+      if (poiBtn) {
+        const id = poiBtn.dataset.selectPoi;
+        state.selectedPoi = id;
+        me().poi = id;
+        state.log = `我移步至「${POIS.find(p => p.id === id).name}」${isClash(id) ? "（撞点！已解锁队内阴招）" : ""}。`;
+        renderAll();
+        return;
+      }
+
+      const voteBtn = e.target.closest("[data-vote-room]");
+      if (voteBtn) {
+        if (state.variant === "D") {
+          state.pendingVote = voteBtn.dataset.voteRoom;
+          renderActionPanel();
+          return;
+        }
+        me().vote = voteBtn.dataset.voteRoom;
+        const r = CROSSROADS.find(x => x.id === me().vote);
+        state.log = `公开投票：我改投「${r.name}」。`;
+        renderAll();
+        return;
+      }
+
+      const previewRoomBtn = e.target.closest("[data-preview-room]");
+      if (previewRoomBtn) {
+        state.pendingVote = previewRoomBtn.dataset.previewRoom;
+        renderActionPanel();
+        return;
+      }
+
+      const confirmVoteBtn = e.target.closest("[data-confirm-vote]");
+      if (confirmVoteBtn) {
+        me().vote = confirmVoteBtn.dataset.confirmVote;
+        state.pendingVote = me().vote;
+        const r = CROSSROADS.find(x => x.id === me().vote);
+        state.log = `已确认公开投票：「${r.name}」。`;
+        triggerTableCue(`[公开投票确认] ◇ 我 已投票前往「${r.name}」（锁票前仍可改投）`);
+        renderAll();
+        return;
+      }
+
+      const previewBtn = e.target.closest("[data-preview-card]");
+      if (previewBtn) {
+        if (state.view === "combat") state.selectedCombatCardId = previewBtn.dataset.previewCard;
+        else state.selectedActionId = previewBtn.dataset.previewCard;
+        renderActionPanel();
+        if (state.specOpen) requestAnimationFrame(renderSpecOverlay);
+        return;
+      }
+
+      const execBtn = e.target.closest("[data-exec-card]");
+      if (execBtn) {
+        executeCard(execBtn.dataset.execCard);
+        return;
+      }
+
+      const stanceBtn = e.target.closest("[data-stance]");
+      if (stanceBtn) {
+        const prev = state.stance;
+        state.stance = stanceBtn.dataset.stance;
+        if (state.stance === "charge" && prev !== "charge") {
+          state.mana = Math.min(state.maxMana, state.mana + 2);
+          state.chargeBuff = true;
+          state.log = "切换主姿势「蓄力」：个人蓝池 +2，下次伤害增伤（不可叠加）。";
+        } else {
+          state.log = `主姿势已设为「${stanceBtn.textContent}」。`;
+        }
+        renderAll();
+        return;
+      }
+
+      if (e.target.closest("#block-tang")) {
+        state.blockingTang = !state.blockingTang;
+        state.log = state.blockingTang ? "已勾选替谢棠挡刀（不占主姿势、0 蓝）。" : "已取消替谢棠挡刀。";
+        renderAll();
+        return;
+      }
+
+      const tabBtn = e.target.closest(".scene-tab");
+      if (tabBtn) {
+        state.view = tabBtn.dataset.view;
+        renderAll();
+        return;
+      }
+
+      const cycBtn = e.target.closest("[data-cycle]");
+      if (cycBtn) {
+        cycleVariant(Number(cycBtn.dataset.cycle));
+        return;
+      }
+
+      const layBtn = e.target.closest("[data-layout-choice]");
+      if (layBtn) {
+        state.layout = layBtn.dataset.layoutChoice;
+        toolsDrawer.hidden = true;
+        toolsToggle.setAttribute("aria-expanded", "false");
+        if (state.layout !== "landscape") releaseNativeLandscape();
+        else if (isHandheld() && !wideViewport.matches) void requestNativeLandscape();
+        renderAll();
+        return;
+      }
+
+      const crowdBtn = e.target.closest("[data-crowd]");
+      if (crowdBtn) {
+        state.crowd = Number(crowdBtn.dataset.crowd);
+        document.querySelectorAll("[data-crowd]").forEach(b => b.setAttribute("aria-pressed", String(b === crowdBtn)));
+        renderAll();
+        return;
+      }
+
+      const secBtn = e.target.closest("[data-secret]");
+      if (secBtn) {
+        state.secretUnlocked = secBtn.dataset.secret === "1";
+        if (!state.secretUnlocked && me().vote === "E2") me().vote = "W1";
+        document.querySelectorAll("[data-secret]").forEach(b => b.setAttribute("aria-pressed", String(b === secBtn)));
+        renderAll();
+        return;
+      }
+
+      const rpxBtn = e.target.closest("[data-role-px]");
+      if (rpxBtn) {
+        state.rolePx = Number(rpxBtn.dataset.rolePx);
+        document.querySelectorAll("[data-role-px]").forEach(b => b.setAttribute("aria-pressed", String(b === rpxBtn)));
+        renderAll();
+        return;
+      }
+    });
+
+    function closeToolsDrawer() {
+      toolsDrawer.hidden = true;
+      toolsToggle.setAttribute("aria-expanded", "false");
+    }
+
+    toolsToggle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const next = toolsDrawer.hidden;
+      toolsDrawer.hidden = !next;
+      toolsToggle.setAttribute("aria-expanded", String(next));
+    });
+
+    document.getElementById("drawer-close").addEventListener("click", closeToolsDrawer);
+    document.addEventListener("click", (e) => {
+      if (!toolsDrawer.hidden && !e.target.closest("#tools-drawer") && !e.target.closest("#tools-toggle")) {
+        closeToolsDrawer();
+      }
+    });
+
+    specToggle.addEventListener("click", () => {
+      state.specOpen = !state.specOpen;
+      renderHeader();
+      renderSpecOverlay();
+    });
+
+    document.getElementById("fire-cue").addEventListener("click", () => {
+      closeToolsDrawer();
+      triggerTableCue("[180ms 同桌木槌] 苏砚贴近拍卖高台并触发撞点——画面提示允许点按穿透！");
+    });
+
+    document.getElementById("reset-btn").addEventListener("click", () => {
+      state.ap = 30;
+      state.mana = 3;
+      state.chargeBuff = false;
+      state.stance = "attack";
+      state.blockingTang = false;
+      state.clues = { A: false, B: false, C: false };
+      state.selectedPoi = "podium";
+      state.players = structuredClone(PLAYERS_ALL);
+      state.log = "局面已重置：回到假面宴会大厅第 1 拍并发站位。";
+      closeToolsDrawer();
+      renderAll();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !toolsDrawer.hidden) {
+        closeToolsDrawer();
+        return;
+      }
+      if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest("input, textarea, [contenteditable]")) return;
+      if (e.key === "ArrowLeft") cycleVariant(-1);
+      if (e.key === "ArrowRight") cycleVariant(1);
+    });
+
+    for (const q of [wideViewport, touchViewport, narrowViewport, desktopWideViewport]) {
+      q.addEventListener("change", renderLayout);
+    }
+    window.addEventListener("resize", () => {
+      if (state.specOpen) renderSpecOverlay();
+    });
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement) {
+        ownsFullscreen = false;
+        ownsOrientationLock = false;
+      }
+      renderLayout();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
